@@ -1083,7 +1083,7 @@
       }
 
       // ============================
-      // 虫子种类定义（19种手绘虫子 + 贴近真实的差异化速度与行为）
+      // 虫子种类定义（20种手绘虫子 + 贴近真实的差异化速度与行为）
       // ============================
       const BUG_TYPES = [
         {
@@ -1217,6 +1217,16 @@
           splatColor: 'rgba(255, 209, 102, 0.5)'
         },
         // ===== 新伙伴：同款手绘风的小东西 =====
+        {
+          id: 'chameleon',
+          name: '隐身变色龙',
+          weight: 5,
+          radius: 22,
+          speed: 0.95, // 慢吞吞地走，走着走着就把自己变透明，过一会儿再显出来
+          points: 40,
+          color: '#69db7c',
+          splatColor: 'rgba(105, 219, 124, 0.38)'
+        },
         {
           id: 'rainbow',
           name: '五色瓢虫',
@@ -1376,6 +1386,7 @@
           hp: type.hp || 1,
           hurtFlash: 0,
           ghostAlpha: 1,
+          camoAlpha: 1,    // 变色龙隐身时的透明度
           trail: [],
           ia: null,        // 当前正在进行的「虫际互动」（见 updateBugInteractions）
           socialCd: 60 + Math.random() * 120, // 互动冷却，刚出生先别急着社交
@@ -1658,7 +1669,8 @@
       const PREDATOR_PREY = {
         spider: ['mosquito', 'ant', 'bee', 'butterfly', 'moth'],
         dragonfly: ['mosquito', 'butterfly', 'moth'],
-        mantis: ['mosquito', 'cricket', 'moth', 'firefly']
+        mantis: ['mosquito', 'cricket', 'moth', 'firefly'],
+        chameleon: ['mosquito', 'moth']
       };
       const FLYERS = new Set(['butterfly', 'bee', 'mosquito', 'dragonfly', 'ghost', 'firefly', 'moth']);
 
@@ -2341,7 +2353,7 @@
         }
 
         // 顶部小情绪气泡
-        if (bug.bubble && bug.scale > 0.8) {
+        if (bug.bubble && bug.scale > 0.8 && !(bug.type.id === 'chameleon' && bug.camoAlpha < 0.5)) {
           ctx.save();
           ctx.translate(24, -46 + Math.sin(frameCount * 0.1) * 2);
           ctx.fillStyle = '#fff';
@@ -2358,6 +2370,9 @@
           ctx.fillText(bug.dizzy > 0 ? '@' : bug.bubble, 0, 1);
           ctx.restore();
         }
+
+        // 变色龙隐身：整只虫子一起变淡，只剩一点点轮廓
+        if (bug.type.id === 'chameleon') ctx.globalAlpha *= bug.camoAlpha;
 
         const hopBoost = 1 + (bug.hopAir || 0) * 0.42;
         const BUG_SIZE_MULT = 2 * stackSizeMult(bug);
@@ -3225,6 +3240,113 @@
           ctx.arc(11, -3.1, 0.7, 0, Math.PI * 2);
           ctx.arc(11, 2.1, 0.7, 0, Math.PI * 2);
           ctx.fill();
+
+        } else if (id === 'chameleon') {
+          // 隐身变色龙：卷卷的尾巴 + 会到处乱转的大眼睛 + 偶尔伸一下舌头；身上的绿色会慢慢变深变浅
+          const hue = 125 + Math.sin(frameCount * 0.02 + bug.wigglePhase * 0.1) * 25;
+          const body = `hsl(${hue.toFixed(0)}, 62%, 62%)`;
+          const dark = `hsl(${hue.toFixed(0)}, 55%, 42%)`;
+
+          // 四条小短腿（两指小脚）
+          for (let side of [-1, 1]) {
+            for (const [hx, sw] of [[7, legSwing], [-7, -legSwing]]) {
+              const fx = hx + sw * side * 0.6, fy = side * 14;
+              ctx.beginPath();
+              ctx.moveTo(hx, side * 7);
+              ctx.lineTo(fx, fy);
+              ctx.moveTo(fx, fy); ctx.lineTo(fx + 2.5, fy + side * 1.5);
+              ctx.moveTo(fx, fy); ctx.lineTo(fx - 2.5, fy + side * 1.5);
+              ctx.stroke();
+            }
+          }
+
+          // 卷成蚊香的尾巴
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 5.4;
+          const curl = 1 + Math.sin(frameCount * 0.04 + bug.wigglePhase * 0.2) * 0.12; // 尾巴一卷一松
+          const tail = () => {
+            ctx.beginPath();
+            ctx.moveTo(-14, 0);
+            ctx.quadraticCurveTo(-24, 1, -27, -6);
+            // 向内越卷越小的螺旋
+            const cx = -21, cy = -7;
+            for (let t = 0; t <= 1.0001; t += 0.05) {
+              const a = Math.PI + t * Math.PI * 1.7 * curl;
+              const r = 6 * (1 - t * 0.75);
+              ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            }
+          };
+          tail(); ctx.stroke();
+          ctx.strokeStyle = body;
+          ctx.lineWidth = 2.6;
+          tail(); ctx.stroke();
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 2.4;
+
+          // 身体 + 背上的小锯齿
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.ellipse(-1, 0, 16 + j * 0.4, 10 - j * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = dark;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let k = 0; k < 3; k++) {
+            const sx = -9 + k * 6;
+            ctx.moveTo(sx, -6.5); ctx.quadraticCurveTo(sx + 2, 0, sx, 6.5);
+          }
+          ctx.stroke();
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 2.4;
+
+          // 偶尔弹出来的长舌头
+          if (bug.tongue > 0) {
+            const tl = Math.sin((1 - bug.tongue / 14) * Math.PI) * 16;
+            ctx.strokeStyle = '#f06595';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(23, 0); ctx.lineTo(23 + tl, 0);
+            ctx.stroke();
+            ctx.fillStyle = '#f06595';
+            ctx.beginPath();
+            ctx.arc(23 + tl, 0, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#2b2a29';
+            ctx.lineWidth = 2.4;
+          }
+
+          // 脑袋（带一个小头冠）
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.moveTo(10, -8);
+          ctx.quadraticCurveTo(14, -12, 19, -7);
+          ctx.quadraticCurveTo(25, -3, 24, 0);
+          ctx.quadraticCurveTo(25, 3, 19, 7);
+          ctx.quadraticCurveTo(14, 10, 10, 8);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // 笑眯眯的嘴
+          ctx.beginPath();
+          ctx.moveTo(21, -2.5); ctx.quadraticCurveTo(19, 0, 21, 2.5);
+          ctx.stroke();
+
+          // 一左一右各自乱转的大眼睛（像小炮台）
+          for (let side of [-1, 1]) {
+            const ex = 15, ey = side * 6.5;
+            ctx.fillStyle = body;
+            ctx.beginPath();
+            ctx.arc(ex, ey, 4.8, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+            const look = frameCount * 0.05 * side + bug.wigglePhase * 0.3 + (side > 0 ? 2 : 0);
+            ctx.fillStyle = '#2b2a29';
+            ctx.beginPath();
+            ctx.arc(ex + Math.cos(look) * 1.2, ey + Math.sin(look) * 1.2, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
         } else if (id === 'ghost') {
           // 捣蛋小鬼：白色半透明床单身体 + 波浪下摆 + 吐舌头
@@ -7709,6 +7831,24 @@
                 bug.turnTimer = Math.max(bug.turnTimer, 12);
               }
             }
+          } else if (id === 'chameleon') {
+            // 变色龙：走一阵就慢慢隐身（几乎看不见），隐身走一阵再慢慢显出来；平时偶尔吐一下舌头
+            if (bug.behaviorTimer <= 0) {
+              if (bug.state === 'camo') {
+                bug.state = 'move';
+                bug.behaviorTimer = 180 + Math.random() * 200;
+              } else if (Math.random() < 0.7) {
+                bug.state = 'camo';
+                bug.behaviorTimer = 150 + Math.random() * 150;
+              } else {
+                bug.behaviorTimer = 90 + Math.random() * 90;
+              }
+            }
+            const hidden = bug.state === 'camo' && !bug.ia;
+            bug.camoAlpha += ((hidden ? 0.07 : 1) - bug.camoAlpha) * 0.04;
+            speedMult *= hidden ? 0.7 : 1;
+            if (bug.tongue > 0) bug.tongue--;
+            else if (!hidden && Math.random() < 0.006) bug.tongue = 14;
           } else if (id === 'ghost') {
             // 小鬼：上下飘荡，时不时隐身瞬移到别处
             wobble = Math.sin(frameCount * 0.05 + bug.wigglePhase * 0.2) * 0.6;
