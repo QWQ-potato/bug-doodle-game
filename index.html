@@ -1083,7 +1083,7 @@
       }
 
       // ============================
-      // 虫子种类定义（13种手绘虫子 + 贴近真实的差异化速度与行为）
+      // 虫子种类定义（18种手绘虫子 + 贴近真实的差异化速度与行为）
       // ============================
       const BUG_TYPES = [
         {
@@ -1215,6 +1215,57 @@
           points: 60,
           color: '#ffd166',
           splatColor: 'rgba(255, 209, 102, 0.5)'
+        },
+        // ===== 新伙伴：同款手绘风的小东西 =====
+        {
+          id: 'firefly',
+          name: '小萤火虫',
+          weight: 8,
+          radius: 17,
+          speed: 1.25, // 慢悠悠飘，屁股一闪一闪
+          points: 25,
+          color: '#ffe066',
+          splatColor: 'rgba(255, 224, 102, 0.45)'
+        },
+        {
+          id: 'pillbug',
+          name: '西瓜虫',
+          weight: 9,
+          radius: 18,
+          speed: 1.0, // 慢慢爬，一受惊就缩成小球滚走
+          points: 18,
+          color: '#8d99ae',
+          splatColor: 'rgba(141, 153, 174, 0.35)'
+        },
+        {
+          id: 'mantis',
+          name: '小螳螂',
+          weight: 7,
+          radius: 22,
+          speed: 1.2, // 走几步就停下来摇头晃脑、举起两把小镰刀
+          points: 28,
+          color: '#94d82d',
+          splatColor: 'rgba(148, 216, 45, 0.38)'
+        },
+        {
+          id: 'cricket',
+          name: '唱歌蟋蟀',
+          weight: 9,
+          radius: 19,
+          speed: 1.45, // 爬一会儿停下来振翅唱歌
+          points: 22,
+          color: '#7f5539',
+          splatColor: 'rgba(127, 85, 57, 0.36)'
+        },
+        {
+          id: 'moth',
+          name: '毛绒飞蛾',
+          weight: 8,
+          radius: 20,
+          speed: 1.6, // 扑扑腾腾乱飞，喜欢绕着黄金甲虫转
+          points: 20,
+          color: '#e9e3f5',
+          splatColor: 'rgba(200, 190, 225, 0.4)'
         },
         // ===== 稀有角色：低概率出现 =====
         {
@@ -1586,10 +1637,11 @@
       const IA_SCAN_EVERY = 5;           // 每隔几帧扫描一次谁和谁碰上了
       const IA_MAX_ACTIVE_RATIO = 0.55;  // 同时在互动的虫子最多占一半多一点，避免满屏乱成一锅粥
       const PREDATOR_PREY = {
-        spider: ['mosquito', 'ant', 'bee', 'butterfly'],
-        dragonfly: ['mosquito', 'butterfly']
+        spider: ['mosquito', 'ant', 'bee', 'butterfly', 'moth'],
+        dragonfly: ['mosquito', 'butterfly', 'moth'],
+        mantis: ['mosquito', 'cricket', 'moth', 'firefly']
       };
-      const FLYERS = new Set(['butterfly', 'bee', 'mosquito', 'dragonfly', 'ghost']);
+      const FLYERS = new Set(['butterfly', 'bee', 'mosquito', 'dragonfly', 'ghost', 'firefly', 'moth']);
 
       function bodyR(b) {
         return b.type.radius * 1.3 * stackSizeMult(b);
@@ -1639,7 +1691,7 @@
             continue;
           }
           startIA(b, 'flee', null, frames + Math.random() * 25, { src, mult: 2.1 });
-          sayBubble(b, sameKindId && b.type.id === sameKindId ? '呜' : '!', frames);
+          sayBubble(b, b.type.id === 'pillbug' ? '😣' : sameKindId && b.type.id === sameKindId ? '呜' : '!', frames);
           if (d < radius * 0.4) b.dizzy = Math.max(b.dizzy, 0.5);
         }
       }
@@ -2212,1396 +2264,9 @@
         if (bug.mergeFlash > 0) bug.mergeFlash = Math.max(0, bug.mergeFlash - 0.04);
       }
 
-      // ============================
-      // 虫子生命感系统 + 精绘造型
-      // ----------------------------
-      // 每只虫子挂一个 bug.anim（只影响画面，不影响移动/计分/互动）：
-      //   · 步态：腿按「三角步态」交替迈步，迈步节奏跟真实走过的距离挂钩，停下来腿就停
-      //   · 呼吸：肚子一鼓一缩，受惊时呼吸更急
-      //   · 触角：带弹簧惯性，转弯会甩、跑快会往后掠、闲着会偶尔抖一下
-      //   · 眼睛：会眨眼、会看转弯方向/追的猎物/吓它的东西，情绪不同眼神不同
-      //   · 情绪：受惊(冒汗、触角后贴)、生气(压眉)、追猎(眯眼)、开心(弯眼+腮红)、晕(转圈眼)
-      //   · 投影：所有虫子脚下有影子，会飞的影子离得远、跟着悬停高度上下浮动
-      //   · 高光：统一从左上方打光，虫子转身时背上的高光和暗面会跟着变
-      // ============================
-      const INK = '#2b2a29';
-      const LIGHT_DIR = { x: -0.55, y: -0.83 }; // 屏幕左上方来的光
-      const BD_SHADOW = {
-        snail: [17, 9], caterpillar: [20, 8], rhino: [19, 14], ladybug: [16, 12.5], grasshopper: [19, 8],
-        butterfly: [14, 16], spider: [16, 14], ant: [17, 6], bee: [13, 10], mosquito: [12, 7],
-        cockroach: [19, 10], dragonfly: [22, 9], golden: [17, 12.5]
-      };
-      // 会飞的虫子：悬停高度（影子离身体的距离）
-      const BD_FLY_HEIGHT = { butterfly: 16, bee: 11, mosquito: 14, dragonfly: 18 };
-      // 每种虫子一步走多远（本地坐标单位），决定腿迈得多快
-      const BD_STRIDE = {
-        ladybug: 9, golden: 10, rhino: 11, ant: 8, spider: 11, cockroach: 13, grasshopper: 10, caterpillar: 16, snail: 22
-      };
-
-      // 每种虫子的加速快慢（每帧向目标速度靠拢的比例）
-      const BD_ACCEL = {
-        snail: 0.06, caterpillar: 0.2, rhino: 0.07, ladybug: 0.15, grasshopper: 0.5, butterfly: 0.09,
-        spider: 0.4, ant: 0.35, bee: 0.15, mosquito: 0.3, cockroach: 0.3, dragonfly: 0.22, golden: 0.18,
-        ghost: 0.1, monster: 0.15, dragon: 0.12
-      };
-      const bdColorCache = {};
-      function bdShade(hex, f) {
-        const key = hex + f;
-        if (bdColorCache[key]) return bdColorCache[key];
-        const n = parseInt(hex.slice(1), 16);
-        let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-        if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; }
-        else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
-        const out = `rgb(${r | 0},${g | 0},${b | 0})`;
-        bdColorCache[key] = out;
-        return out;
-      }
-      function bdEaseOutBack(t) {
-        const c1 = 1.9, c3 = c1 + 1;
-        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-      }
-      function bdWrap(a) {
-        while (a > Math.PI) a -= Math.PI * 2;
-        while (a < -Math.PI) a += Math.PI * 2;
-        return a;
-      }
-      function bdClamp(v, a, b) {
-        return v < a ? a : v > b ? b : v;
-      }
-
-      // 情绪：决定眼神、触角姿势、冒不冒汗
-      function bdMood(bug) {
-        const ia = bug.ia;
-        if (bug.dizzy > 0 || (ia && ia.kind === 'knock')) return 'dizzy';
-        if (ia) {
-          if (ia.kind === 'flee' || ia.kind === 'burnt' || ia.kind === 'hide') return 'scared';
-          if (ia.kind === 'argue' || ia.kind === 'charge') return 'angry';
-          if (ia.kind === 'chase') return 'hunt';
-          if (ia.kind === 'greet' || ia.kind === 'follow' || ia.kind === 'fan' || ia.kind === 'leave') return ia.kind === 'leave' ? 'huff' : 'happy';
-        }
-        if (bug.bubble === 'zzz') return 'sleepy';
-        return 'normal';
-      }
-
-      function animateBug(bug, S) {
-        let A = bug.anim;
-        if (!A) {
-          A = bug.anim = {
-            lx: bug.x, ly: bug.y, la: bug.angle, age: 0,
-            speed: 0, move: 0, turn: 0, gait: Math.random() * Math.PI * 2,
-            breath: Math.random() * Math.PI * 2, flap: Math.random() * Math.PI * 2,
-            blinkT: 60 + Math.random() * 200, blink: 0,
-            lookX: 1, lookY: 0, glanceT: 30, gx: 1, gy: 0,
-            ant: [{ a: 0, v: 0 }, { a: 0, v: 0 }], antT: 80 + Math.random() * 160,
-            hide: 0, wingOpen: 0, sparkleT: 40 + Math.random() * 120, sparkle: null,
-            hist: [], mood: 'normal', moodT: 0, L: { x: 0, y: -1 }, seed: Math.random() * 1000,
-            tapT: 120 + Math.random() * 200, tap: 0, tapLeg: 0
-          };
-        }
-        A.age++;
-        let dist = Math.hypot(bug.x - A.lx, bug.y - A.ly);
-        if (dist > 60) { dist = 0; A.hist.length = 0; } // 瞬移（小鬼）或被顶飞后的大跳
-        const dAng = bdWrap(bug.angle - A.la);
-        A.lx = bug.x; A.ly = bug.y; A.la = bug.angle;
-        A.speed += (dist - A.speed) * 0.25;
-        A.turn += (dAng - A.turn) * 0.2;
-        const base = Math.max(0.3, bug.type.speed);
-        A.move = bdClamp(A.speed / base, 0, 1.8);
-
-        const knocked = bug.ia && bug.ia.kind === 'knock';
-        const stride = BD_STRIDE[bug.type.id] || 10;
-        A.gait += knocked ? 0.7 : (dist / Math.max(0.01, S)) / stride * Math.PI * 2;
-
-        const mood = bdMood(bug);
-        A.mood = mood;
-        const scared = mood === 'scared';
-        A.breath += scared ? 0.16 : mood === 'sleepy' ? 0.03 : 0.055;
-
-        // 眨眼（受惊和晕的时候不眨）
-        if (A.blink > 0) A.blink = Math.max(0, A.blink - 0.18);
-        if (--A.blinkT <= 0) {
-          A.blinkT = 110 + Math.random() * 260;
-          if (!scared && mood !== 'dizzy') {
-            A.blink = 1;
-            if (Math.random() < 0.2) A.blinkT = 14; // 偶尔连眨两下
-          }
-        }
-        if (mood === 'sleepy') A.blink = Math.max(A.blink, 0.55 + Math.sin(A.breath) * 0.3);
-
-        // 眼神：看互动对象 > 看转弯方向 > 停下来时左顾右盼
-        const ia = bug.ia;
-        const focus = ia && (ia.other || ia.src);
-        let tx, ty;
-        if (focus && focus.x != null) {
-          const wx = focus.x - bug.x, wy = focus.y - bug.y;
-          const c = Math.cos(bug.angle), s = Math.sin(bug.angle);
-          tx = c * wx + s * wy; ty = -s * wx + c * wy;
-          const d = Math.hypot(tx, ty) || 1;
-          tx /= d; ty /= d;
-          if (scared) { tx = tx * 0.6; } // 一边逃一边回头看
-        } else if (A.move < 0.2) {
-          if (--A.glanceT <= 0) {
-            A.glanceT = 40 + Math.random() * 90;
-            A.gx = Math.random() * 1.2 - 0.2;
-            A.gy = (Math.random() - 0.5) * 2;
-          }
-          tx = A.gx; ty = A.gy;
-        } else {
-          tx = 1; ty = bdClamp(A.turn * 14, -1, 1);
-        }
-        A.lookX += (tx - A.lookX) * 0.14;
-        A.lookY += (ty - A.lookY) * 0.14;
-        const ll = Math.hypot(A.lookX, A.lookY);
-        if (ll > 1) { A.lookX /= ll; A.lookY /= ll; }
-
-        // 触角弹簧：转弯时向外甩、跑快往后掠、受惊紧贴后背、闲着偶尔抖一下
-        const sweep = scared ? 0.9 : mood === 'angry' ? -0.15 : 0.28 * Math.min(1.4, A.move);
-        if (--A.antT <= 0) {
-          A.antT = 70 + Math.random() * 180;
-          const k = Math.random() < 0.5 ? 0 : 1;
-          A.ant[k].v += (Math.random() - 0.3) * 0.35;
-        }
-        for (let k = 0; k < 2; k++) {
-          const side = k === 0 ? -1 : 1;
-          const tgt = sweep - side * A.turn * 9 + Math.sin(frameCount * 0.05 + A.seed + k * 2.1) * 0.06;
-          const sp = A.ant[k];
-          sp.v += (tgt - sp.a) * 0.13;
-          sp.v *= 0.8;
-          sp.a += sp.v;
-        }
-
-        // 蜘蛛等停下来时偶尔用一条前腿点点地面
-        if (A.tap > 0) A.tap = Math.max(0, A.tap - 0.05);
-        if (--A.tapT <= 0) {
-          A.tapT = 120 + Math.random() * 220;
-          if (A.move < 0.15) { A.tap = 1; A.tapLeg = Math.random() < 0.5 ? -1 : 1; }
-        }
-
-        // 光线方向转换到虫子自身坐标系里，保证高光一直在屏幕左上方
-        const c = Math.cos(bug.angle), s = Math.sin(bug.angle);
-        A.L.x = c * LIGHT_DIR.x + s * LIGHT_DIR.y;
-        A.L.y = -s * LIGHT_DIR.x + c * LIGHT_DIR.y;
-        return A;
-      }
-
-      // ---------- 通用绘制部件 ----------
-      // 带明暗的填充形：先整块涂暗色，再把稍小一圈、往光源方向偏一点的本体色盖上去，
-      // 背光那一侧就留下一道月牙形暗面；再加一道高光弧和描边。不用 clip，省性能。
-      const bdShadeFill = {};
-      const bdGlossStroke = {};
-      // 屏幕上虫子很多时切到省电画法：去掉暗面和高光，只留本体色和描边
-      const BD_LITE_COUNT = 30;
-      let bdLite = false;
-      function bdShaded(pathFn, fill, A, cx, cy, rx, ry, opts) {
-        const o = opts || {};
-        const shade = bdLite ? 0 : o.shade == null ? 0.2 : o.shade;
-        const gloss = bdLite ? 0 : o.gloss == null ? 0.55 : o.gloss;
-        const L = A.L;
-        if (shade > 0) {
-          pathFn();
-          ctx.fillStyle = bdShadeFill[fill + shade] || (bdShadeFill[fill + shade] = bdShade(fill.startsWith('#') ? fill : '#888888', -shade * 1.6));
-          ctx.fill();
-          ctx.save();
-          ctx.translate(cx + L.x * rx * 0.13, cy + L.y * ry * 0.13);
-          ctx.scale(0.88, 0.88);
-          ctx.translate(-cx, -cy);
-          pathFn();
-          ctx.fillStyle = fill;
-          ctx.fill();
-          ctx.restore();
-        } else {
-          pathFn();
-          ctx.fillStyle = fill;
-          ctx.fill();
-        }
-        if (gloss > 0) {
-          const la = Math.atan2(L.y, L.x);
-          const lw = ctx.lineWidth;
-          ctx.strokeStyle = bdGlossStroke[gloss] || (bdGlossStroke[gloss] = `rgba(255, 255, 255, ${gloss})`);
-          ctx.lineWidth = Math.max(1.2, Math.min(rx, ry) * 0.22);
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, rx * 0.64, ry * 0.6, 0, la - 0.62, la + 0.32);
-          ctx.stroke();
-          ctx.lineWidth = lw;
-          ctx.strokeStyle = INK;
-        }
-        if (o.stroke !== false) {
-          pathFn();
-          ctx.stroke();
-        }
-      }
-      function bdEllipsePath(cx, cy, rx, ry, rot) {
-        return () => { ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot || 0, 0, Math.PI * 2); };
-      }
-      function bdBall(cx, cy, rx, ry, fill, A, opts) {
-        bdShaded(bdEllipsePath(cx, cy, rx, ry), fill, A, cx, cy, rx, ry, opts);
-      }
-      // 毛茸茸的边（蜜蜂、毛球）
-      function bdFuzzPath(cx, cy, rx, ry, n, amp, seed) {
-        return () => {
-          ctx.beginPath();
-          for (let k = 0; k <= n; k++) {
-            const a = (k / n) * Math.PI * 2;
-            const r = 1 + (k % 2 === 0 ? amp : -amp * 0.3) * (0.7 + 0.3 * Math.sin(seed + k * 1.7));
-            const px = cx + Math.cos(a) * rx * r, py = cy + Math.sin(a) * ry * r;
-            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.closePath();
-        };
-      }
-
-      // 两节腿：髋 → 膝 → 脚，膝盖朝 (kdx,kdy) 一侧弯。只往当前路径里加线，由调用方统一描边（省性能）
-      function bdLeg(hx, hy, fx, fy, L1, kdx, kdy, foot) {
-        const dx = fx - hx, dy = fy - hy;
-        const d = Math.hypot(dx, dy) || 1;
-        const h = Math.sqrt(Math.max(0, L1 * L1 - (d * d) / 4));
-        let px = -dy / d, py = dx / d;
-        if (px * kdx + py * kdy < 0) { px = -px; py = -py; }
-        const kx = (hx + fx) / 2 + px * h, ky = (hy + fy) / 2 + py * h;
-        ctx.moveTo(hx, hy);
-        ctx.lineTo(kx, ky);
-        ctx.lineTo(fx, fy);
-        if (foot) ctx.lineTo(fx + (fx - kx) * 0.2, fy + (fy - ky) * 0.2);
-        return { kx, ky };
-      }
-      // 迈步曲线：着地阶段脚往后蹬（65%），抬腿阶段快速往前收（35%）
-      function bdStep(phase) {
-        let s = (phase / (Math.PI * 2)) % 1;
-        if (s < 0) s += 1;
-        if (s < 0.65) return { off: 1 - (s / 0.65) * 2, lift: 0 };
-        const t = (s - 0.65) / 0.35;
-        return { off: -1 + t * 2, lift: Math.sin(t * Math.PI) };
-      }
-      // 六足三角步态：左前+右中+左后 一组，另外三条一组，交替迈步
-      function bdHexLegs(A, hips, feet, stride, L1, lw, opts) {
-        const o = opts || {};
-        const amt = Math.min(1, A.move * 1.4);
-        const spikes = o.spikes ? [] : null;
-        ctx.lineWidth = lw;
-        ctx.beginPath();
-        for (const side of [-1, 1]) {
-          for (let i = 0; i < 3; i++) {
-            const g = (i + (side > 0 ? 1 : 0)) % 2;
-            const st = bdStep(A.gait + g * Math.PI);
-            const fx = feet[i][0] + st.off * stride * amt;
-            const fy = (feet[i][1] - st.lift * 1.6 * amt) * side;
-            const kn = bdLeg(hips[i][0], hips[i][1] * side, fx, fy, L1[i], (feet[i][0] - hips[i][0]) * 0.25, side, true);
-            if (spikes) spikes.push(kn.kx, kn.ky, fx, fy, side);
-          }
-        }
-        ctx.stroke();
-        if (spikes) {
-          // 小腿上的倒刺
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          for (let n = 0; n < spikes.length; n += 5) {
-            const kx = spikes[n], ky = spikes[n + 1], fx = spikes[n + 2], fy = spikes[n + 3], side = spikes[n + 4];
-            for (let k = 1; k <= 2; k++) {
-              const t = k / 3;
-              const sx = kx + (fx - kx) * t, sy = ky + (fy - ky) * t;
-              ctx.moveTo(sx, sy);
-              ctx.lineTo(sx - (fx - kx) * 0.12, sy + side * 2.2);
-            }
-          }
-          ctx.stroke();
-        }
-      }
-
-      // 触角：base 为张开角度，A.ant 的弹簧值叠加在上面；knob>0 画小圆头
-      function bdAntennae(A, x0, y0, len, base, curl, knob, lw, elbow) {
-        ctx.lineWidth = lw;
-        for (let k = 0; k < 2; k++) {
-          const side = k === 0 ? -1 : 1;
-          const ang = side * (base + A.ant[k].a);
-          const sx = x0, sy = y0 * side;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          let ex, ey;
-          if (elbow) {
-            // 蚂蚁那种折角触角：先往外伸一段，再往前折下去点地
-            const mx = sx + Math.cos(ang + side * 0.5) * len * 0.5;
-            const my = sy + Math.sin(ang + side * 0.5) * len * 0.5;
-            const tap = Math.sin(frameCount * 0.45 + A.seed + k * 1.6) * 0.35 * Math.min(1, A.move + 0.2);
-            ex = mx + Math.cos(ang - side * (0.55 + tap)) * len * 0.55;
-            ey = my + Math.sin(ang - side * (0.55 + tap)) * len * 0.55;
-            ctx.lineTo(mx, my);
-            ctx.lineTo(ex, ey);
-          } else {
-            ex = sx + Math.cos(ang) * len;
-            ey = sy + Math.sin(ang) * len;
-            const cx = sx + Math.cos(ang - side * curl) * len * 0.62;
-            const cy = sy + Math.sin(ang - side * curl) * len * 0.62;
-            ctx.quadraticCurveTo(cx, cy, ex, ey);
-          }
-          ctx.stroke();
-          if (knob > 0) {
-            ctx.fillStyle = INK;
-            ctx.beginPath();
-            ctx.arc(ex, ey, knob, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      }
-
-      // 一只眼睛：会眨、会看、带情绪
-      function bdEye(A, x, y, r, side, lidColor) {
-        const mood = A.mood;
-        ctx.lineWidth = Math.max(1, r * 0.5);
-        if (mood === 'dizzy') {
-          ctx.fillStyle = '#fff';
-          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.lineWidth = Math.max(0.8, r * 0.3);
-          ctx.beginPath();
-          const spin = frameCount * 0.3 * side;
-          for (let t = 0; t < 9; t += 0.6) {
-            const rr = (t / 9) * r * 0.85;
-            const px = x + Math.cos(t + spin) * rr, py = y + Math.sin(t + spin) * rr;
-            if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-          return;
-        }
-        if (mood === 'happy' && A.blink < 0.5) {
-          // 开心的弯弯眼 ^ ^（弧顶朝脑袋前方）
-          ctx.beginPath();
-          ctx.arc(x - r * 0.45, y, r, -0.95, 0.95);
-          ctx.stroke();
-          return;
-        }
-        if (A.blink >= 0.5) {
-          ctx.beginPath();
-          ctx.moveTo(x, y - r * 0.85);
-          ctx.quadraticCurveTo(x + r * 0.6, y, x, y + r * 0.85);
-          ctx.stroke();
-          return;
-        }
-        const er = mood === 'scared' ? r * 1.18 : r;
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(x, y, er, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        const pr = mood === 'scared' ? er * 0.3 : mood === 'hunt' ? er * 0.42 : er * 0.55;
-        const reach = (er - pr) * 0.85;
-        const px = x + A.lookX * reach, py = y + A.lookY * reach;
-        ctx.fillStyle = INK;
-        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(px + A.L.x * pr * 0.45, py + A.L.y * pr * 0.45, Math.max(0.45, pr * 0.42), 0, Math.PI * 2); ctx.fill();
-        if (mood === 'angry' || mood === 'hunt' || mood === 'huff' || mood === 'sleepy') {
-          // 上眼皮从眼睛前沿（+x）往后盖：生气时靠身体中线那头压得更低，追猎/闹别扭是平的
-          const tilt = mood === 'angry' ? 0.55 : 0;
-          const cover = mood === 'sleepy' ? 0.1 : 0.32;
-          const yi = y - side * er * 1.25, yo = y + side * er * 1.25;
-          const xi = x + er * (cover - tilt), xo = x + er * (cover + tilt);
-          ctx.save();
-          ctx.beginPath(); ctx.arc(x, y, er, 0, Math.PI * 2); ctx.clip();
-          ctx.fillStyle = lidColor || INK;
-          ctx.beginPath();
-          ctx.moveTo(x + er * 1.4, yi); ctx.lineTo(xi, yi); ctx.lineTo(xo, yo); ctx.lineTo(x + er * 1.4, yo);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-          ctx.beginPath();
-          ctx.moveTo(xi + (xo - xi) * 0.1, yi + (yo - yi) * 0.1);
-          ctx.lineTo(xi + (xo - xi) * 0.9, yi + (yo - yi) * 0.9);
-          ctx.stroke();
-        }
-      }
-      function bdEyes(A, x, y, r, lidColor) {
-        bdEye(A, x, -y, r, -1, lidColor);
-        bdEye(A, x, y, r, 1, lidColor);
-      }
-      // 腮红：开心/被粉丝围着时出现
-      function bdBlush(A, x, y, r) {
-        if (A.mood !== 'happy') return;
-        ctx.fillStyle = 'rgba(255, 120, 150, 0.55)';
-        ctx.beginPath();
-        ctx.ellipse(x, -y, r, r * 0.7, 0, 0, Math.PI * 2);
-        ctx.ellipse(x, y, r, r * 0.7, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // 受惊冒汗：一滴小汗珠从头侧滑下
-      function bdSweat(A, x, y) {
-        if (A.mood !== 'scared') return;
-        const t = (frameCount * 0.04 + A.seed) % 1;
-        ctx.save();
-        ctx.globalAlpha *= 1 - t;
-        ctx.translate(x - t * 6, y + t * 2);
-        ctx.fillStyle = '#a5d8ff';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(2.4, 0);
-        ctx.quadraticCurveTo(0, -1.8, -1.6, 0);
-        ctx.arc(0, 0, 1.6, Math.PI, 0, true);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-      // 透明翅膀 + 动态模糊残影
-      function bdWing(len, wid, ang, fill, blur, veins) {
-        const draw = (a, alpha, stroke) => {
-          ctx.save();
-          ctx.rotate(a);
-          ctx.globalAlpha *= alpha;
-          ctx.fillStyle = fill;
-          ctx.beginPath();
-          ctx.ellipse(len * 0.5, 0, len * 0.5, wid, 0, 0, Math.PI * 2);
-          ctx.fill();
-          if (stroke) {
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-            if (veins) {
-              ctx.lineWidth = 0.8;
-              ctx.strokeStyle = 'rgba(43, 42, 41, 0.35)';
-              ctx.beginPath();
-              ctx.moveTo(1, 0); ctx.lineTo(len * 0.95, 0);
-              ctx.moveTo(len * 0.3, 0); ctx.lineTo(len * 0.55, -wid * 0.6);
-              ctx.moveTo(len * 0.45, 0); ctx.lineTo(len * 0.75, wid * 0.55);
-              ctx.stroke();
-              ctx.strokeStyle = INK;
-            }
-          }
-          ctx.restore();
-        };
-        // 扇动的残影：每帧只在一侧画一道，两侧交替，看起来就是一片虚影
-        if (blur > 0 && !bdLite) draw(ang + (frameCount & 1 ? blur : -blur), 0.4, false);
-        draw(ang, 1, true);
-      }
-
-      // 地上的影子（在虫子平移之后、缩放旋转之前调用）
-      function bdDrawShadow(bug, A, S, id) {
-        const sz = BD_SHADOW[id];
-        if (!sz) return;
-        let h = BD_FLY_HEIGHT[id] || 0;
-        if (h) h += Math.sin(frameCount * 0.08 + A.seed) * 3;
-        if (id === 'grasshopper') h = (bug.hopAir || 0) * 24;
-        if (id === 'dragonfly' && bug.state === 'pause') h += 2;
-        const fly = h > 0;
-        ctx.save();
-        ctx.translate(3 + h * 0.55, 4 + h * 0.9);
-        ctx.scale(S, S);
-        ctx.rotate(bug.angle);
-        const shrink = fly ? 1 - Math.min(0.3, h * 0.012) : 1;
-        let rx = sz[0] * shrink, ry = sz[1] * shrink;
-        if (id === 'butterfly') ry *= 0.35 + 0.65 * (A.spread == null ? 1 : A.spread);
-        ctx.fillStyle = `rgba(43, 42, 41, ${fly ? 0.11 : 0.17})`;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // 沿着虫子走过的路取点（毛毛虫身体会顺着走过的弯一节节跟上）
-      function bdPathPoints(bug, A, S, headLocalX, spacings) {
-        const c = Math.cos(bug.angle), s = Math.sin(bug.angle);
-        const hx = bug.x + c * headLocalX * S, hy = bug.y + s * headLocalX * S;
-        const hist = A.hist;
-        if (!hist.length || Math.hypot(hist[0].x - hx, hist[0].y - hy) > 0.4) {
-          hist.unshift({ x: hx, y: hy });
-          if (hist.length > 90) hist.pop();
-        } else {
-          hist[0].x = hx; hist[0].y = hy;
-        }
-        const out = [];
-        let want = 0, idx = 0, acc = 0;
-        let px = hx, py = hy;
-        for (let k = 0; k < spacings.length; k++) {
-          want += spacings[k] * S;
-          // 沿历史轨迹往回走 want 像素
-          while (idx < hist.length - 1) {
-            const a = hist[idx], b = hist[idx + 1];
-            const seg = Math.hypot(b.x - a.x, b.y - a.y);
-            if (acc + seg >= want) {
-              const t = seg > 0 ? (want - acc) / seg : 0;
-              px = a.x + (b.x - a.x) * t; py = a.y + (b.y - a.y) * t;
-              break;
-            }
-            acc += seg; idx++;
-            px = b.x; py = b.y;
-          }
-          if (idx >= hist.length - 1 && acc < want) {
-            // 轨迹不够长（刚出生）：顺着身体朝向往后延伸
-            const rest = want - acc;
-            px = hist[hist.length - 1].x - c * rest; py = hist[hist.length - 1].y - s * rest;
-          }
-          const wx = px - bug.x, wy = py - bug.y;
-          out.push({ x: (c * wx + s * wy) / S, y: (-s * wx + c * wy) / S });
-        }
-        return out;
-      }
-
-      // ---------- 13 种虫子的精绘造型 ----------
-      const BUG_PAINTERS = {
-        ladybug(bug, A, j) {
-          bdHexLegs(A, [[6, 6], [1, 7], [-4, 7]], [[12, 15], [1, 17], [-10, 15]], 3.4, [7, 7.5, 8], 2);
-          bdAntennae(A, 16, 2.2, 6.5, 0.5, 0.5, 1.4, 1.6);
-          // 受惊或狂奔时：鞘翅张开，露出扑腾的薄翅
-          const wantOpen = A.mood === 'scared' || A.move > 1.6 ? 1 : 0;
-          A.wingOpen += (wantOpen - A.wingOpen) * 0.15;
-          const open = A.wingOpen;
-          if (open > 0.05) {
-            const buzz = Math.sin(frameCount * 1.6 + A.seed) * 0.35;
-            for (const side of [-1, 1]) {
-              ctx.save();
-              ctx.translate(2, side * 3);
-              bdWing(19 * open, 5.5, side * (1.9 + buzz * side), 'rgba(225, 240, 255, 0.75)', 0.3, true);
-              ctx.restore();
-            }
-          }
-          const spots = bug.spots || (bug.spots = (() => {
-            const n = 2 + Math.floor(Math.random() * 4);
-            const arr = [];
-            for (let k = 0; k < n; k++) arr.push([-11 + Math.random() * 17, 3 + Math.random() * 7.5, 1.9 + Math.random() * 1.3]);
-            return arr;
-          })());
-          const red = bug.type.color;
-          for (const side of [-1, 1]) {
-            ctx.save();
-            ctx.translate(9, 0);
-            ctx.rotate(side * open * 0.5);
-            ctx.translate(-9, 0);
-            const half = () => {
-              ctx.beginPath();
-              ctx.ellipse(-2, 0, 15.5 + j * 0.4, 13 - j * 0.4, 0, side > 0 ? 0 : Math.PI, side > 0 ? Math.PI : Math.PI * 2);
-              ctx.closePath();
-            };
-            bdShaded(half, red, A, -2, side * 5, 15.5, 9, { gloss: 0, shade: 0.22, stroke: false });
-            ctx.save();
-            half();
-            ctx.clip();
-            ctx.fillStyle = INK;
-            ctx.beginPath();
-            for (const sp of spots) { ctx.moveTo(sp[0] + sp[2], sp[1] * side); ctx.arc(sp[0], sp[1] * side, sp[2], 0, Math.PI * 2); }
-            ctx.moveTo(10.6, 0); ctx.arc(8, 0, 2.6, 0, Math.PI * 2); // 前缘中央那颗
-            ctx.fill();
-            ctx.restore();
-            half();
-            ctx.stroke();
-            ctx.restore();
-          }
-          // 整个圆背上的大高光
-          if (open < 0.3) {
-            const la = Math.atan2(A.L.y, A.L.x);
-            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-            ctx.lineWidth = 2.4;
-            ctx.beginPath();
-            ctx.ellipse(-2, 0, 10.5, 8.5, 0, la - 0.55, la + 0.3);
-            ctx.stroke();
-            ctx.strokeStyle = INK;
-          }
-          // 前胸背板：黑底两块白斑
-          bdBall(11, 0, 4.6, 9.2, INK, A, { gloss: 0.35, shade: 0 });
-          ctx.fillStyle = '#fff';
-          ctx.beginPath();
-          ctx.ellipse(11.6, -5.6, 1.9, 2.5, 0, 0, Math.PI * 2);
-          ctx.ellipse(11.6, 5.6, 1.9, 2.5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          // 小黑脑袋 + 大眼睛
-          bdBall(15.2, 0, 3.6, 5.4, INK, A, { gloss: 0.3, shade: 0 });
-          bdEyes(A, 16.4, 3.2, 2.6, INK);
-          bdSweat(A, 14, -8);
-        },
-
-        golden(bug, A, j) {
-          ctx.strokeStyle = INK;
-          bdHexLegs(A, [[6, 6], [1, 7], [-4, 7]], [[13, 15.5], [1, 18], [-11, 15.5]], 3.8, [7.5, 8, 8.5], 2.1, { spikes: true });
-          bdAntennae(A, 17, 2.4, 6, 0.55, 0.6, 1.6, 1.6);
-          // 稀有感：身后一圈若隐若现的金色光晕
-          const pulse = 0.5 + 0.5 * Math.sin(frameCount * 0.08 + A.seed);
-          ctx.save();
-          ctx.strokeStyle = `rgba(255, 212, 59, ${0.25 + pulse * 0.25})`;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([3, 4]);
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 23 + pulse * 2, 19 + pulse * 2, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-          // 金属鞘翅
-          bdShaded(bdEllipsePath(-3, 0, 15.5 + j * 0.4, 12 - j * 0.4), '#ffd166', A, -3, 0, 15.5, 12, { shade: 0.26, gloss: 0.85 });
-          ctx.strokeStyle = '#c98a1a';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          for (const side of [-1, 1]) {
-            ctx.moveTo(10, side * 4); ctx.quadraticCurveTo(-4, side * 6.5, -15, side * 3.5);
-            ctx.moveTo(8, side * 8); ctx.quadraticCurveTo(-4, side * 10.5, -13, side * 7.5);
-          }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(-17.5, 0); ctx.lineTo(9, 0); ctx.stroke();
-          // 盾形前胸 + 头
-          const shield = () => {
-            ctx.beginPath();
-            ctx.moveTo(7, -9); ctx.quadraticCurveTo(13, -8.5, 14, -3.5);
-            ctx.lineTo(14, 3.5); ctx.quadraticCurveTo(13, 8.5, 7, 9);
-            ctx.quadraticCurveTo(5.5, 0, 7, -9);
-            ctx.closePath();
-          };
-          ctx.lineWidth = 2.4;
-          bdShaded(shield, '#f2b632', A, 10, 0, 4, 8, { shade: 0.22, gloss: 0.7 });
-          bdBall(16, 0, 3.4, 5, '#e0a12a', A, { gloss: 0.6, shade: 0.15 });
-          bdEyes(A, 17, 3, 2.5, '#c98a1a');
-          // 时不时在壳上闪一颗星光
-          if (--A.sparkleT <= 0) {
-            A.sparkleT = 50 + Math.random() * 90;
-            A.sparkle = { x: -12 + Math.random() * 20, y: (Math.random() - 0.5) * 16, t: 0 };
-          }
-          if (A.sparkle) {
-            const sp = A.sparkle;
-            sp.t += 0.06;
-            if (sp.t >= 1) A.sparkle = null;
-            else {
-              const r = Math.sin(sp.t * Math.PI) * 5;
-              ctx.save();
-              ctx.translate(sp.x, sp.y);
-              ctx.rotate(-bug.angle);
-              ctx.fillStyle = '#fffbe6';
-              ctx.beginPath();
-              ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r);
-              ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r);
-              ctx.fill();
-              ctx.restore();
-            }
-          }
-          bdSweat(A, 15, -8);
-        },
-
-        caterpillar(bug, A, j) {
-          // 一伸一缩的蠕动波：每一节的间距随波浪变化，身体顺着走过的弯一节节跟上
-          const n = 6;
-          const sp = [];
-          for (let k = 0; k < n; k++) sp.push(7 * (1 + 0.2 * Math.sin(A.gait - k * 0.9)));
-          const pts = bdPathPoints(bug, A, bug._S, 10, sp);
-          const sway = Math.sin(frameCount * 0.05 + A.seed) * 1.6 * (1 - Math.min(1, A.move));
-          const head = { x: 10, y: sway };
-          const all = [head].concat(pts);
-          const radii = [8.8, 7.8, 7.6, 7.3, 6.9, 6.3, 5.5];
-          const seg = [];
-          for (let k = 1; k < all.length; k++) {
-            const p = all[k], q = all[k - 1];
-            const dirx = q.x - p.x, diry = q.y - p.y;
-            const dl = Math.hypot(dirx, diry) || 1;
-            seg[k] = { p, r: radii[k] * (1 + 0.04 * Math.sin(A.breath + k)), dirx, diry, dl, nx: -diry / dl, ny: dirx / dl };
-          }
-          // 小腹足：一抓一放（一次性描完，压在身体下面）
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          for (let k = 1; k < all.length; k++) {
-            const { p, r, dirx, diry, dl, nx, ny } = seg[k];
-            const grip = 1.5 + 1.5 * Math.max(0, Math.sin(A.gait - k * 0.9 + 1.2));
-            ctx.moveTo(p.x + nx * (r - 1), p.y + ny * (r - 1)); ctx.lineTo(p.x + nx * (r + grip) - dirx / dl * 1.5, p.y + ny * (r + grip) - diry / dl * 1.5);
-            ctx.moveTo(p.x - nx * (r - 1), p.y - ny * (r - 1)); ctx.lineTo(p.x - nx * (r + grip) - dirx / dl * 1.5, p.y - ny * (r + grip) - diry / dl * 1.5);
-          }
-          ctx.stroke();
-          ctx.lineWidth = 2.4;
-          // 从尾巴往头画，头压在最上面
-          for (let k = all.length - 1; k >= 1; k--) {
-            const { p, r, dirx, diry, dl, nx, ny } = seg[k];
-            bdBall(p.x, p.y, r + j * 0.3, r - j * 0.3, k % 2 ? '#8ac926' : '#a7e048', A, { gloss: k === 1 ? 0.45 : 0, shade: 0.22 });
-            // 侧面的小黄点 + 背上的小绒毛
-            ctx.fillStyle = '#ffe066';
-            ctx.beginPath();
-            ctx.arc(p.x + nx * r * 0.55, p.y + ny * r * 0.55, 1.4, 0, Math.PI * 2);
-            ctx.arc(p.x - nx * r * 0.55, p.y - ny * r * 0.55, 1.4, 0, Math.PI * 2);
-            ctx.fill();
-            if (k === all.length - 1) {
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.moveTo(p.x - dirx / dl * r * 0.8, p.y - diry / dl * r * 0.8);
-              ctx.lineTo(p.x - dirx / dl * (r + 4), p.y - diry / dl * (r + 4) + Math.sin(frameCount * 0.1) * 1);
-              ctx.stroke();
-            }
-          }
-          ctx.lineWidth = 2.4;
-          bdBall(head.x, head.y, 9, 8.6, '#7cb518', A, { gloss: 0.5, shade: 0.2 });
-          ctx.save();
-          ctx.translate(head.x - 10, head.y);
-          bdAntennae(A, 16, 3, 6, 0.45, 0.4, 1.5, 1.6);
-          bdEyes(A, 14.2, 3.6, 2.8);
-          bdBlush(A, 12, 6.2, 1.8);
-          // 小嘴
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.arc(17.6, 0, 1.6, -Math.PI * 0.45, Math.PI * 0.45);
-          ctx.stroke();
-          bdSweat(A, 12, -9);
-          ctx.restore();
-        },
-
-        ant(bug, A, j) {
-          ctx.strokeStyle = INK;
-          bdHexLegs(A, [[3.5, 2.2], [2, 2.6], [0.5, 2.6]], [[12, 12], [2, 14], [-9, 12.5]], 4.2, [7.2, 7.5, 8.5], 1.7);
-          const bob = Math.sin(A.gait * 2) * 0.6 * Math.min(1, A.move);
-          const br = 1 + Math.sin(A.breath) * 0.035;
-          // 肚子（一鼓一缩）+ 两道环纹
-          ctx.save();
-          ctx.translate(-11, bob);
-          ctx.scale(br, br);
-          bdBall(0, 0, 7.6 + j * 0.3, 5.6, '#4a4e69', A, { gloss: 0.55, shade: 0.25 });
-          ctx.lineWidth = 1.1;
-          ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-          ctx.beginPath();
-          ctx.moveTo(-2, -5); ctx.quadraticCurveTo(-3.5, 0, -2, 5);
-          ctx.moveTo(-5.5, -4); ctx.quadraticCurveTo(-6.8, 0, -5.5, 4);
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.restore();
-          ctx.lineWidth = 2;
-          // 细腰结节
-          bdBall(-3.4, bob * 0.5, 1.9, 1.7, '#3d405b', A, { gloss: 0, shade: 0 });
-          ctx.lineWidth = 2.2;
-          bdBall(1.8, 0, 4.8, 3.3, '#4a4e69', A, { gloss: 0.4, shade: 0.2 });
-          // 大脑袋 + 一开一合的大颚
-          const chomp = Math.max(0, Math.sin(frameCount * 0.12 + A.seed)) * 0.5;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.moveTo(13, -2.2); ctx.quadraticCurveTo(17.5, -3 - chomp * 2, 16.5, -0.4 - chomp);
-          ctx.moveTo(13, 2.2); ctx.quadraticCurveTo(17.5, 3 + chomp * 2, 16.5, 0.4 + chomp);
-          ctx.stroke();
-          ctx.lineWidth = 2.2;
-          bdBall(9.5, 0, 5.6, 5, '#3d405b', A, { gloss: 0.5, shade: 0.2 });
-          bdAntennae(A, 13, 2.2, 13, 0.35, 0, 1.2, 1.5, true);
-          bdEyes(A, 11, 3.1, 1.9, '#3d405b');
-          bdSweat(A, 9, -7);
-        },
-
-        bee(bug, A, j) {
-          const flap = Math.sin(frameCount * 1.3 + A.seed);
-          // 悬垂的小短腿
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          for (const side of [-1, 1]) {
-            for (let i = 0; i < 3; i++) {
-              const hx = 6 - i * 3.2;
-              const sw = Math.sin(frameCount * 0.12 + i + side) * 0.8;
-              ctx.moveTo(hx, side * 4.5);
-              ctx.lineTo(hx - 2 + sw, side * 9);
-              ctx.lineTo(hx - 4 + sw, side * 10);
-            }
-          }
-          ctx.stroke();
-          ctx.lineWidth = 2.4;
-          // 尾针
-          ctx.fillStyle = INK;
-          ctx.beginPath();
-          ctx.moveTo(-12.5, -2); ctx.lineTo(-18.5, 0); ctx.lineTo(-12.5, 2);
-          ctx.closePath();
-          ctx.fill();
-          // 毛茸茸的条纹肚子
-          const br = 1 + Math.sin(A.breath * 1.4) * 0.04;
-          ctx.save();
-          ctx.translate(-3, 0);
-          ctx.scale(br, br);
-          const belly = bdFuzzPath(0, 0, 10.5 + j * 0.3, 9.2, 26, 0.07, A.seed);
-          bdShaded(belly, '#ffca3a', A, 0, 0, 10.5, 9.2, { gloss: 0, shade: 0.2, stroke: false });
-          ctx.save();
-          belly();
-          ctx.clip();
-          ctx.fillStyle = INK;
-          ctx.fillRect(-4.6, -12, 3.6, 24);
-          ctx.fillRect(1.6, -12, 3.2, 24);
-          ctx.fillRect(-12, -12, 3.6, 24);
-          ctx.restore();
-          belly();
-          ctx.stroke();
-          ctx.restore();
-          // 毛绒胸 + 头
-          bdShaded(bdFuzzPath(6.5, 0, 6.2, 6, 18, 0.1, A.seed + 3), '#f59f00', A, 6.5, 0, 6.2, 6, { gloss: 0.3, shade: 0.2 });
-          bdBall(12, 0, 4.4, 5, '#3b3a36', A, { gloss: 0.35, shade: 0 });
-          bdAntennae(A, 15, 2, 6.5, 0.55, 0, 1.3, 1.5, true);
-          bdEyes(A, 13.3, 3.1, 2.6);
-          bdBlush(A, 11, 5.6, 1.6);
-          // 两对翅膀 + 残影
-          for (const side of [-1, 1]) {
-            ctx.save();
-            ctx.translate(3, side * 4.5);
-            bdWing(13, 5, side * (1.75 + flap * 0.4), 'rgba(220, 245, 255, 0.72)', 0.4, true);
-            ctx.translate(-2.5, side * 0.5);
-            bdWing(9.5, 3.6, side * (2.15 + flap * 0.35), 'rgba(220, 245, 255, 0.6)', 0.35, false);
-            ctx.restore();
-          }
-          bdSweat(A, 12, -8);
-        },
-
-        mosquito(bug, A, j) {
-          const flap = Math.sin(frameCount * 1.7 + A.seed);
-          // 六条细长腿悬在空中晃
-          ctx.lineWidth = 1.1;
-          const legs = [[3, 0.6, 13, 11], [1, 1.2, 2, 16], [-1, 1, -12, 14]];
-          ctx.beginPath();
-          for (const side of [-1, 1]) {
-            legs.forEach(([hx, hy, fx, fy], i) => {
-              const sw = Math.sin(frameCount * 0.07 + i * 1.3 + side + A.seed) * 1.8;
-              bdLeg(hx, hy * side, fx + sw, (fy + sw * 0.4) * side, Math.hypot(fx - hx, fy - hy) * 0.56, (fx - hx) * 0.2, side, false);
-            });
-          }
-          ctx.stroke();
-          // 长嘴针（吸血时一抖一抖）
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(9, 0); ctx.lineTo(20 + Math.sin(frameCount * 0.3) * 0.8, Math.sin(frameCount * 0.17) * 0.6);
-          ctx.stroke();
-          // 斑纹细腹
-          ctx.lineWidth = 2;
-          bdBall(-7, 0, 9.5 + j * 0.3, 2.8, '#5c677d', A, { gloss: 0.35, shade: 0 });
-          ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          for (let k = 0; k < 4; k++) { const x = -3 - k * 3.3; ctx.moveTo(x, -2.3); ctx.lineTo(x - 0.6, 2.3); }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          bdBall(2.5, 0, 4.2, 3.5, '#6c7891', A, { gloss: 0.45, shade: 0.2 });
-          bdBall(7.6, 0, 2.6, 2.8, '#3b3a36', A, { gloss: 0, shade: 0 });
-          // 羽毛状小触角
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (const side of [-1, 1]) {
-            const a = side * (0.5 + A.ant[side > 0 ? 1 : 0].a * 0.6);
-            const ex = 9 + Math.cos(a) * 6, ey = Math.sin(a) * 6;
-            ctx.moveTo(9, side * 1); ctx.lineTo(ex, ey);
-            for (let t = 0.35; t < 1; t += 0.22) {
-              const px = 9 + (ex - 9) * t, py = side + (ey - side) * t;
-              ctx.moveTo(px - 0.8, py - 1.2); ctx.lineTo(px + 0.8, py + 1.2);
-            }
-          }
-          ctx.stroke();
-          bdEyes(A, 8.6, 2.1, 1.6);
-          for (const side of [-1, 1]) {
-            ctx.save();
-            ctx.translate(2.5, side * 2.5);
-            bdWing(13, 3.2, side * (1.35 + flap * 0.5), 'rgba(232, 240, 250, 0.7)', 0.5, false);
-            ctx.restore();
-          }
-        },
-
-        butterfly(bug, A, j) {
-          // 扇一阵、滑翔一阵：翅膀从上往下看会「变窄」（翅膀竖起来）再「展开」
-          const glide = Math.sin(frameCount * 0.021 + A.seed) > 0.55 && A.mood !== 'scared';
-          A.flap += glide ? 0.04 : 0.17 + 0.1 * Math.min(1, A.move) + (A.mood === 'scared' ? 0.12 : 0);
-          const target = glide ? 0.92 + Math.sin(frameCount * 0.05) * 0.05 : 0.2 + 0.8 * (0.5 + 0.5 * Math.cos(A.flap));
-          A.spread = A.spread == null ? target : A.spread + (target - A.spread) * (glide ? 0.12 : 0.6);
-          const sp = A.spread;
-          const col = bug.wingColor;
-          const dark = bdShade(col, -0.35);
-          for (const side of [-1, 1]) {
-            ctx.save();
-            ctx.scale(1, sp);
-            const fore = () => {
-              ctx.beginPath();
-              ctx.moveTo(4, side * 1.5);
-              ctx.bezierCurveTo(10, side * 8, 14, side * 18, 7, side * 22);
-              ctx.bezierCurveTo(2, side * 24, -4, side * 19, -2, side * 2);
-              ctx.closePath();
-            };
-            const hind = () => {
-              ctx.beginPath();
-              ctx.moveTo(-1, side * 2);
-              ctx.bezierCurveTo(-4, side * 13, -9, side * 18, -14, side * 15);
-              ctx.bezierCurveTo(-18, side * 11, -12, side * 4, -3, side * 1.2);
-              ctx.closePath();
-            };
-            for (const [path, cx, cy, rx, ry] of [[hind, -8, side * 10, 7, 8], [fore, 4, side * 13, 7, 11]]) {
-              // 深色翅缘：先整片涂深色，再把缩小一圈的本体色盖上去（不用 clip，省性能）
-              path();
-              ctx.fillStyle = dark;
-              ctx.fill();
-              ctx.save();
-              ctx.translate(cx * 0.9, cy * 0.9);
-              ctx.scale(0.8, 0.8);
-              ctx.translate(-cx, -cy);
-              path();
-              ctx.fillStyle = col;
-              ctx.fill();
-              ctx.restore();
-              // 翅脉
-              ctx.strokeStyle = 'rgba(43,42,41,0.28)';
-              ctx.lineWidth = 0.9;
-              ctx.beginPath();
-              ctx.moveTo(0, side * 1.5); ctx.lineTo(cx + rx * 0.4, cy + ry * 0.6 * side);
-              ctx.moveTo(0, side * 1.5); ctx.lineTo(cx - rx * 0.3, cy + ry * 0.7 * side);
-              ctx.moveTo(0, side * 1.5); ctx.lineTo(cx + rx * 0.9, cy - ry * 0.1 * side);
-              ctx.stroke();
-              ctx.lineWidth = 2.2;
-              ctx.strokeStyle = INK;
-              path();
-              ctx.stroke();
-            }
-            // 前翅白斑、后翅眼斑
-            ctx.fillStyle = '#fff9db';
-            ctx.beginPath();
-            ctx.arc(6, side * 19, 1.5, 0, Math.PI * 2);
-            ctx.arc(2.5, side * 21, 1.2, 0, Math.PI * 2);
-            ctx.arc(9.5, side * 15.5, 1.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = INK;
-            ctx.beginPath(); ctx.arc(-9, side * 11, 3, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fff9db';
-            ctx.beginPath(); ctx.arc(-9, side * 11, 1.9, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = dark;
-            ctx.beginPath(); ctx.arc(-8.6, side * 10.6, 0.9, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
-          }
-          // 分节身体 + 毛胸 + 小脑袋
-          ctx.lineWidth = 1.8;
-          bdBall(-6, 0, 7.5, 2.2, '#3b3a36', A, { gloss: 0.3, shade: 0 });
-          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-          ctx.lineWidth = 0.8;
-          ctx.beginPath();
-          for (let k = 0; k < 4; k++) { ctx.moveTo(-3 - k * 2.6, -1.8); ctx.lineTo(-3 - k * 2.6, 1.8); }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 1.8;
-          bdShaded(bdFuzzPath(2, 0, 4.2, 2.9, 14, 0.12, A.seed), '#4a4a44', A, 2, 0, 4.2, 2.9, { gloss: 0, shade: 0 });
-          bdBall(7, 0, 2.5, 2.7, '#3b3a36', A, { gloss: 0, shade: 0 });
-          bdAntennae(A, 8.5, 1, 11, 0.38, 0.35, 1.5, 1.3);
-          bdEyes(A, 8, 1.8, 1.4);
-        },
-
-        spider(bug, A, j) {
-          // 八条两节长腿：膝盖高高拱起，左右交替迈步，停下来会用前腿点地
-          const hips = [[8, 3.6], [6.2, 4.6], [4, 4.8], [2, 4]];
-          const feet = [[20, 13], [10, 19], [-3, 19.5], [-14, 14]];
-          // 每条腿的大腿长度 ≈ 静止时髋到脚距离的一半多一点：腿基本伸直、膝盖轻轻拱起
-          const L1 = feet.map((f, i) => Math.hypot(f[0] - hips[i][0], f[1] - hips[i][1]) * 0.57);
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          const knees = [];
-          for (const side of [-1, 1]) {
-            for (let i = 0; i < 4; i++) {
-              const g = (i + (side > 0 ? 1 : 0)) % 2;
-              const st = bdStep(A.gait + g * Math.PI + i * 0.25);
-              const amt = Math.min(1, A.move * 1.2);
-              let fx = feet[i][0] + st.off * 4.5 * amt;
-              let fy = (feet[i][1] - st.lift * 2 * amt) * side;
-              if (i === 0 && A.tap > 0 && side === A.tapLeg) {
-                const t = Math.sin(A.tap * Math.PI * 3);
-                fx += 3 * Math.abs(t); fy -= side * 3 * Math.abs(t);
-              }
-              const kn = bdLeg(hips[i][0], hips[i][1] * side, fx, fy, L1[i], (feet[i][0] - hips[i][0]) * 0.6, side, false);
-              knees.push(kn);
-            }
-          }
-          ctx.stroke();
-          ctx.fillStyle = INK;
-          ctx.beginPath();
-          for (const kn of knees) { ctx.moveTo(kn.kx + 1.4, kn.ky); ctx.arc(kn.kx, kn.ky, 1.4, 0, Math.PI * 2); }
-          ctx.fill();
-          // 圆肚子（呼吸）+ 爱心花纹 + 一圈小绒毛
-          const br = 1 + Math.sin(A.breath) * 0.045;
-          ctx.save();
-          ctx.translate(-7, 0);
-          ctx.scale(br, br);
-          ctx.lineWidth = 2.4;
-          bdShaded(bdFuzzPath(0, 0, 10 + j * 0.3, 8.8, 30, 0.05, A.seed), '#343a40', A, 0, 0, 10, 8.8, { gloss: 0.4, shade: 0.25 });
-          ctx.fillStyle = '#ff6b6b';
-          ctx.beginPath();
-          ctx.moveTo(-4.5, 0);
-          ctx.bezierCurveTo(-1, -1, 1.5, -5.5, 3.5, -2.8);
-          ctx.bezierCurveTo(4.8, -1, 4.8, 1, 3.5, 2.8);
-          ctx.bezierCurveTo(1.5, 5.5, -1, 1, -4.5, 0);
-          ctx.fill();
-          ctx.restore();
-          // 头胸部 + 小毒牙
-          ctx.fillStyle = INK;
-          ctx.beginPath();
-          ctx.ellipse(12.2, -1.3, 1.6, 1, 0.3, 0, Math.PI * 2);
-          ctx.ellipse(12.2, 1.3, 1.6, 1, -0.3, 0, Math.PI * 2);
-          ctx.fill();
-          bdBall(6, 0, 6.6, 5.8, '#3d434a', A, { gloss: 0.45, shade: 0.2 });
-          // 一对大眼 + 四颗小眼
-          ctx.fillStyle = '#fff';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.arc(7.6, -4.2, 1.1, 0, Math.PI * 2);
-          ctx.arc(7.6, 4.2, 1.1, 0, Math.PI * 2);
-          ctx.arc(6.4, -2, 0.9, 0, Math.PI * 2);
-          ctx.arc(6.4, 2, 0.9, 0, Math.PI * 2);
-          ctx.fill();
-          bdEyes(A, 10, 2.3, 2.3, '#3d434a');
-          bdSweat(A, 6, -7);
-        },
-
-        cockroach(bug, A, j) {
-          ctx.strokeStyle = INK;
-          bdHexLegs(A, [[7, 6], [1, 7], [-5, 7]], [[15, 14], [2, 17.5], [-15, 15]], 6, [7, 8, 10], 2, { spikes: true });
-          // 尾须
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(-18, -2.5); ctx.quadraticCurveTo(-22, -4, -24, -6.5);
-          ctx.moveTo(-18, 2.5); ctx.quadraticCurveTo(-22, 4, -24, 6.5);
-          ctx.stroke();
-          // 超长触须：跑起来往后飘，转弯时甩
-          ctx.lineWidth = 1.3;
-          for (let k = 0; k < 2; k++) {
-            const side = k === 0 ? -1 : 1;
-            const sw = A.ant[k].a;
-            const wave = Math.sin(frameCount * 0.2 + A.seed + k) * 0.15;
-            const a1 = side * (0.3 + sw * 0.8 + wave);
-            const a2 = side * (0.55 + sw * 1.8 - wave);
-            const mx = 16 + Math.cos(a1) * 13, my = side * 2.5 + Math.sin(a1) * 13;
-            ctx.beginPath();
-            ctx.moveTo(16, side * 2.5);
-            ctx.quadraticCurveTo(mx, my, mx + Math.cos(a2) * 14, my + Math.sin(a2) * 14);
-            ctx.stroke();
-          }
-          ctx.lineWidth = 2.4;
-          // 油亮的扁长翅鞘（一片压着另一片）
-          bdShaded(bdEllipsePath(-3, 0, 17 + j * 0.4, 9 - j * 0.3), '#8d3b1b', A, -3, 0, 17, 9, { shade: 0.28, gloss: 0.8 });
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(6, 0.8); ctx.quadraticCurveTo(-6, -1.5, -19.5, 0.4);
-          ctx.stroke();
-          ctx.strokeStyle = 'rgba(255, 210, 170, 0.45)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(-14, 4.6); ctx.quadraticCurveTo(-4, 6.6, 6, 5);
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2.4;
-          // 前胸大盾 + 两块深色斑
-          bdBall(10.5, 0, 6.2, 8.4, '#b0643a', A, { gloss: 0.6, shade: 0.2 });
-          ctx.fillStyle = 'rgba(60, 20, 5, 0.55)';
-          ctx.beginPath();
-          ctx.ellipse(10, -3, 2.6, 1.8, 0.3, 0, Math.PI * 2);
-          ctx.ellipse(10, 3, 2.6, 1.8, -0.3, 0, Math.PI * 2);
-          ctx.fill();
-          bdBall(16.2, 0, 2.8, 4, '#5e2a12', A, { gloss: 0.3, shade: 0 });
-          bdEyes(A, 16.4, 3, 1.9, '#5e2a12');
-          bdSweat(A, 12, -10);
-        },
-
-        dragonfly(bug, A, j) {
-          // 悬停时翅膀狂扇出残影，俯冲时翅膀往后收；前后两对翅膀错相扇动
-          const hover = bug.state === 'pause';
-          A.flap += hover ? 1.25 : 0.55;
-          const amp = hover ? 0.28 : 0.14;
-          const back = hover ? 0 : 0.18;
-          const f1 = Math.sin(A.flap) * amp, f2 = Math.sin(A.flap + 1.9) * amp;
-          // 分节长尾：转弯时尾巴往外甩，悬停时轻轻上下点
-          const segs = 8;
-          const tx = [-1], ty = [0];
-          for (let k = 0; k < segs; k++) {
-            const t = (k + 1) / segs;
-            tx.push(-1 - (k + 1) * 3.3);
-            ty.push((A.turn * 60 * t * t) + Math.sin(frameCount * 0.06 + A.seed - k * 0.5) * 0.35 * t * 3);
-          }
-          const tail = () => {
-            ctx.beginPath();
-            ctx.moveTo(tx[0], ty[0]);
-            for (let k = 1; k <= segs; k++) ctx.lineTo(tx[k], ty[k]);
-          };
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          tail(); ctx.lineWidth = 6.6; ctx.strokeStyle = INK; ctx.stroke();
-          tail(); ctx.lineWidth = 3.6; ctx.strokeStyle = '#22b8cf'; ctx.stroke();
-          // 一节一节的深色环
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = '#0b7285';
-          ctx.beginPath();
-          for (let k = 1; k < segs; k++) {
-            const dx = tx[k + 1] - tx[k - 1], dy = ty[k + 1] - ty[k - 1];
-            const d = Math.hypot(dx, dy) || 1;
-            const w = 1.9 - k * 0.08;
-            ctx.moveTo(tx[k] - dy / d * w, ty[k] + dx / d * w);
-            ctx.lineTo(tx[k] + dy / d * w, ty[k] - dx / d * w);
-          }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          const px = tx[segs], py = ty[segs];
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(px, py); ctx.lineTo(px - 3, py - 1.6);
-          ctx.moveTo(px, py); ctx.lineTo(px - 3, py + 1.6);
-          ctx.stroke();
-          // 胸部
-          ctx.lineWidth = 2.4;
-          bdBall(3.5, 0, 6, 4.6, '#22b8cf', A, { gloss: 0.5, shade: 0.22 });
-          ctx.strokeStyle = 'rgba(43,42,41,0.5)';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(1.5, -4); ctx.lineTo(4.5, 4); ctx.moveTo(4.5, -4); ctx.lineTo(1.5, 4);
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          // 四片透明长翅（带翅脉和翅痣）
-          for (const side of [-1, 1]) {
-            for (const [bx, fl, len, w] of [[1.5, f2, 17, 3.6], [5.2, f1, 18, 3.5]]) {
-              ctx.save();
-              ctx.translate(bx, side * 2.4);
-              const ang = side * (Math.PI / 2 + back + (bx < 3 ? 0.12 : -0.08)) + fl * side;
-              bdWing(len, w, ang, 'rgba(208, 245, 255, 0.62)', hover ? 0.22 : 0, true);
-              ctx.rotate(ang);
-              ctx.fillStyle = 'rgba(43, 42, 41, 0.65)';
-              ctx.fillRect(len * 0.78, -0.9, 2.2, 1.8);
-              ctx.restore();
-            }
-          }
-          // 一对大复眼（带小网格）
-          for (const side of [-1, 1]) {
-            bdBall(10.5, side * 3.4, 4, 4, '#3bc9db', A, { gloss: 0.75, shade: 0.25 });
-            ctx.fillStyle = 'rgba(11, 114, 133, 0.45)';
-            ctx.beginPath();
-            for (let k = 0; k < 5; k++) ctx.arc(9.5 + (k % 3) * 1.6, side * (2.4 + Math.floor(k / 3) * 1.8), 0.45, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.lineWidth = 1.6;
-          bdEye(A, 12.4, -3.4, 1.7, -1, '#0c8599');
-          bdEye(A, 12.4, 3.4, 1.7, 1, '#0c8599');
-        },
-
-        grasshopper(bug, A, j) {
-          // 蓄力（下蹲发抖）→ 起跳（后腿蹬直、彩色后翅一闪）→ 落地
-          const hopping = bug.state === 'hop';
-          const hopT = hopping ? 1 - bug.behaviorTimer / 22 : 0;
-          const crouch = !hopping && bug.behaviorTimer < 16 && !bug.ia ? 1 - bug.behaviorTimer / 16 : 0;
-          const kick = hopping ? Math.max(0, 1 - hopT * 2.2) : 0;
-          const tuck = hopping ? Math.min(1, Math.max(0, hopT * 2 - 0.6)) : 0;
-          if (crouch > 0) ctx.translate(Math.sin(frameCount * 1.7) * 0.4 * crouch, 0);
-          ctx.scale(1 - crouch * 0.07, 1 + crouch * 0.05);
-          // 前、中腿走路
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          for (const side of [-1, 1]) {
-            for (let i = 0; i < 2; i++) {
-              const g = (i + (side > 0 ? 1 : 0)) % 2;
-              const st = bdStep(A.gait + g * Math.PI);
-              const amt = hopping ? 0 : Math.min(1, A.move * 1.4);
-              const hx = i === 0 ? 7 : 3, fx = (i === 0 ? 13 : 5) + st.off * 3 * amt - (hopping ? 3 : 0);
-              bdLeg(hx, side * 4, fx, side * (i === 0 ? 11 : 12.5), 6, 1, side, true);
-            }
-          }
-          ctx.stroke();
-          // 彩色后翅（跳起来才看得到）
-          const air = bug.hopAir || 0;
-          if (air > 0.05) {
-            for (const side of [-1, 1]) {
-              ctx.save();
-              ctx.translate(3, side * 2);
-              ctx.rotate(side * (2.1 + Math.sin(frameCount * 1.5) * 0.25));
-              ctx.globalAlpha *= Math.min(1, air * 1.6);
-              ctx.fillStyle = 'rgba(255, 143, 171, 0.75)';
-              ctx.beginPath();
-              ctx.moveTo(0, 0);
-              ctx.arc(0, 0, 15 * air + 4, -0.55, 0.55);
-              ctx.closePath();
-              ctx.fill();
-              ctx.lineWidth = 1.4;
-              ctx.stroke();
-              ctx.lineWidth = 0.8;
-              ctx.beginPath();
-              for (let k = -2; k <= 2; k++) { ctx.moveTo(0, 0); ctx.lineTo(Math.cos(k * 0.25) * (15 * air + 4), Math.sin(k * 0.25) * (15 * air + 4)); }
-              ctx.stroke();
-              ctx.restore();
-            }
-          }
-          // 分节细长身体
-          ctx.lineWidth = 2.4;
-          bdBall(-6, 0, 12 + j * 0.3, 5, '#52b788', A, { gloss: 0.4, shade: 0.22 });
-          ctx.strokeStyle = 'rgba(30, 80, 50, 0.45)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (let k = 0; k < 5; k++) { const x = -2 - k * 3; ctx.moveTo(x, -4.4); ctx.quadraticCurveTo(x - 1, 0, x, 4.4); }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          // 折叠的前翅（跳的时候微微张开）
-          for (const side of [-1, 1]) {
-            ctx.save();
-            ctx.translate(4, side * 0.8);
-            ctx.rotate(side * (0.07 + air * 0.35));
-            ctx.lineWidth = 1.8;
-            bdShaded(bdEllipsePath(-9, side * 1.4, 11, 2.6), '#74c69d', A, -9, side * 1.4, 11, 2.6, { gloss: 0.35, shade: 0.15 });
-            ctx.restore();
-          }
-          // 粗壮的跳跃后腿：大腿鸡腿形 + 小腿；起跳时往后蹬直
-          for (const side of [-1, 1]) {
-            const hx = 0, hy = side * 4.5;
-            const kx = -13 + kick * 2 + tuck * 1 - crouch * 1.5;
-            const ky = side * (10.5 - kick * 3 + crouch * 1.5);
-            const fx = -4 - kick * 22 - tuck * 2 + crouch * 2;
-            const fy = side * (12 - kick * 2);
-            const fa = Math.atan2(ky - hy, kx - hx);
-            const fl = Math.hypot(kx - hx, ky - hy);
-            ctx.save();
-            ctx.translate(hx, hy);
-            ctx.rotate(fa);
-            ctx.lineWidth = 2;
-            const thigh = () => {
-              ctx.beginPath();
-              ctx.moveTo(0, -2.2);
-              ctx.quadraticCurveTo(fl * 0.35, -4.2, fl, -1);
-              ctx.lineTo(fl, 1);
-              ctx.quadraticCurveTo(fl * 0.35, 4.2, 0, 2.2);
-              ctx.closePath();
-            };
-            bdShaded(thigh, '#40916c', A, fl * 0.4, 0, fl * 0.5, 3.2, { gloss: 0.4, shade: 0.15 });
-            ctx.strokeStyle = 'rgba(20, 60, 35, 0.5)';
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            for (let k = 1; k <= 3; k++) { const x = fl * (0.2 + k * 0.17); ctx.moveTo(x - 1.2, -1.8); ctx.lineTo(x, 0); ctx.lineTo(x - 1.2, 1.8); }
-            ctx.stroke();
-            ctx.strokeStyle = INK;
-            ctx.restore();
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.moveTo(kx, ky); ctx.lineTo(fx, fy);
-            ctx.stroke();
-          }
-          // 马鞍形前胸 + 大脑袋
-          ctx.lineWidth = 2.2;
-          bdBall(5.5, 0, 5, 5.2, '#40916c', A, { gloss: 0.45, shade: 0.2 });
-          bdBall(12, 0, 5, 4.6, '#52b788', A, { gloss: 0.5, shade: 0.2 });
-          bdAntennae(A, 15.5, 2, 15, 0.32, 0.45, 0, 1.3);
-          bdEyes(A, 13.6, 3.4, 2.6, '#40916c');
-          bdSweat(A, 11, -7);
-        },
-
-        snail(bug, A, j) {
-          // 被碰到会慢慢缩进壳里，过一会儿先探出两只眼睛偷看，再整个伸出来
-          const hiding = bug.ia && bug.ia.kind === 'hide';
-          A.hide += ((hiding ? 1 : 0) - A.hide) * (hiding ? 0.16 : 0.035);
-          const out = 1 - A.hide;
-          const stretch = 1 + 0.08 * Math.sin(A.gait) * Math.min(1, A.move * 3);
-          if (out > 0.04) {
-            // 软软的腹足 + 湿润高光
-            const len = 18 * out * stretch;
-            const bx = -2 + len * 0.5;
-            const foot = () => {
-              ctx.beginPath();
-              ctx.moveTo(-14, -5);
-              ctx.quadraticCurveTo(bx, -7.5, -2 + len + 2, -4);
-              ctx.quadraticCurveTo(-2 + len + 5, 0, -2 + len + 2, 4);
-              ctx.quadraticCurveTo(bx, 7.5, -14, 5);
-              ctx.quadraticCurveTo(-18, 0, -14, -5);
-              ctx.closePath();
-            };
-            bdShaded(foot, '#ffe8cc', A, bx - 4, 0, len * 0.6 + 6, 6, { shade: 0.15, gloss: 0.75 });
-            ctx.fillStyle = 'rgba(214, 150, 100, 0.35)';
-            ctx.beginPath();
-            for (let k = 0; k < 4; k++) ctx.arc(-6 + k * 5 * out, (k % 2 ? 2.5 : -2.5), 0.9, 0, Math.PI * 2);
-            ctx.fill();
-            // 眼柄触角（各自独立晃，会四处张望）+ 两根小短须
-            const hx = -2 + len + 1.5;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(hx, -1.5); ctx.lineTo(hx + 3.5 * out, -3.5);
-            ctx.moveTo(hx, 1.5); ctx.lineTo(hx + 3.5 * out, 3.5);
-            ctx.stroke();
-            for (let k = 0; k < 2; k++) {
-              const side = k === 0 ? -1 : 1;
-              const wob = Math.sin(frameCount * 0.04 + A.seed + k * 2.3) * 0.25 + A.ant[k].a * 0.6;
-              const a = side * (0.45 + wob);
-              const sl = 10 * out;
-              const ex = hx - 1 + Math.cos(a) * sl, ey = side * 2.2 + Math.sin(a) * sl;
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.moveTo(hx - 1, side * 2.2);
-              ctx.quadraticCurveTo(hx + sl * 0.5, side * 2.2 + Math.sin(a) * sl * 0.2, ex, ey);
-              ctx.stroke();
-              ctx.lineWidth = 1.2;
-              bdEye(A, ex, ey, 2.4 * Math.max(0.5, out), side);
-            }
-          }
-          // 螺旋壳：底色 + 深色螺纹带 + 生长纹 + 高光
-          ctx.save();
-          if (A.hide > 0.3) ctx.rotate(Math.sin(frameCount * 0.9) * 0.05 * A.hide);
-          ctx.lineWidth = 2.4;
-          bdBall(-4, 0, 12 + j * 0.3, 11.6 - j * 0.3, '#e9c46a', A, { gloss: 0, shade: 0.22 });
-          const spiral = (w, color) => {
-            ctx.strokeStyle = color;
-            ctx.lineWidth = w;
-            ctx.beginPath();
-            for (let t = 0.6; t < 11.6; t += 0.3) {
-              const rr = t * 0.92;
-              const px = -4 + Math.cos(t) * rr, py = Math.sin(t) * rr;
-              if (t === 0.6) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-            }
-            ctx.stroke();
-          };
-          spiral(3.4, '#c98a3a');
-          spiral(1.4, INK);
-          ctx.strokeStyle = 'rgba(120, 70, 20, 0.35)';
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          for (let k = 0; k < 10; k++) {
-            const t = 4 + k * 0.75, rr = t * 0.92;
-            ctx.moveTo(-4 + Math.cos(t) * rr, Math.sin(t) * rr);
-            ctx.lineTo(-4 + Math.cos(t) * (rr - 2.6), Math.sin(t) * (rr - 2.6));
-          }
-          ctx.stroke();
-          const la = Math.atan2(A.L.y, A.L.x);
-          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(-4, 0, 8.6, la - 0.5, la + 0.35);
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.restore();
-          // 缩在壳里的时候：壳口探出两只小眼睛偷看
-          if (A.hide > 0.75 && hiding && bug.ia.t < bug.ia.total * 0.55) {
-            ctx.lineWidth = 1.1;
-            bdEye(A, 8, -2.6, 1.9, -1);
-            bdEye(A, 8, 2.6, 1.9, 1);
-          }
-        },
-
-        rhino(bug, A, j) {
-          // 沉稳的大块头：步子大、身子左右晃，冲撞时低头甩角
-          ctx.strokeStyle = INK;
-          bdHexLegs(A, [[6, 7], [0, 8.5], [-7, 8.5]], [[15, 17], [1, 21], [-14, 18]], 3.6, [8, 9, 10], 2.8, { spikes: true });
-          const charging = bug.ia && bug.ia.kind === 'charge';
-          const nod = charging ? Math.sin(frameCount * 0.8) * 0.12 : Math.sin(A.gait * 2) * 0.05 * Math.min(1, A.move);
-          ctx.lineWidth = 2.4;
-          // 厚重鞘翅 + 强高光
-          bdShaded(bdEllipsePath(-4, 0, 15.5 + j * 0.4, 13.5 - j * 0.4), '#6c4a32', A, -4, 0, 15.5, 13.5, { shade: 0.3, gloss: 0.75 });
-          ctx.lineWidth = 1.8;
-          ctx.beginPath(); ctx.moveTo(-19.5, 0); ctx.lineTo(7, 0); ctx.stroke();
-          ctx.strokeStyle = 'rgba(255, 225, 190, 0.3)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (const side of [-1, 1]) { ctx.moveTo(4, side * 6); ctx.quadraticCurveTo(-6, side * 8, -16, side * 4.5); }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2.4;
-          // 前胸 + 头 + 标志性大角（一起点头）
-          ctx.save();
-          ctx.translate(8, 0);
-          ctx.rotate(nod);
-          bdBall(1.5, 0, 6.8, 10.5, '#5a3d28', A, { gloss: 0.7, shade: 0.25 });
-          // 胸角
-          ctx.fillStyle = '#4a3220';
-          ctx.beginPath();
-          ctx.moveTo(4, -2.5); ctx.quadraticCurveTo(11, -1.5, 13, 0); ctx.quadraticCurveTo(11, 1.5, 4, 2.5);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          bdBall(8, 0, 3.6, 5, '#4a3220', A, { gloss: 0.4, shade: 0 });
-          // 头角：又长又弯，末端分叉
-          const horn = () => {
-            ctx.beginPath();
-            ctx.moveTo(9.5, -2.6);
-            ctx.quadraticCurveTo(18, -3, 23.5, -1.2);
-            ctx.quadraticCurveTo(26.5, -2.4, 29, -3.2);
-            ctx.quadraticCurveTo(27.4, -1.2, 27.2, 0);
-            ctx.quadraticCurveTo(27.4, 1.2, 29, 3.2);
-            ctx.quadraticCurveTo(26.5, 2.4, 23.5, 1.2);
-            ctx.quadraticCurveTo(18, 3, 9.5, 2.6);
-            ctx.closePath();
-          };
-          bdShaded(horn, '#8a5a36', A, 18, 0, 9, 2.6, { shade: 0.2, gloss: 0.7 });
-          ctx.strokeStyle = 'rgba(60, 35, 15, 0.5)';
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          for (let k = 0; k < 3; k++) { const x = 13 + k * 3.5; ctx.moveTo(x, -2.2); ctx.quadraticCurveTo(x + 0.8, 0, x, 2.2); }
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2.4;
-          bdEyes(A, 8.6, 4.4, 2.3, '#4a3220');
-          bdSweat(A, 4, -12);
-          ctx.restore();
-        }
-      };
-
       function drawBug(bug) {
-        bdLite = bugs.length > BD_LITE_COUNT;
         const j = jitter(1.1);
+        const legSwing = Math.sin(bug.wigglePhase) * 4;
 
         ctx.save();
         ctx.translate(bug.x, bug.y);
@@ -3611,20 +2276,14 @@
           ctx.save();
           ctx.translate(-bug.x, -bug.y);
           if (bug.type.id === 'snail') {
-            // 亮晶晶的黏液：一层淡蓝 + 一条细细的反光
+            ctx.strokeStyle = 'rgba(180, 215, 235, 0.45)';
+            ctx.lineWidth = 4.5;
             ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
             ctx.beginPath();
             bug.trail.forEach((pt, idx) => {
               if (idx === 0) ctx.moveTo(pt.x, pt.y);
               else ctx.lineTo(pt.x, pt.y);
             });
-            ctx.strokeStyle = 'rgba(180, 215, 235, 0.4)';
-            ctx.lineWidth = 7;
-            ctx.stroke();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-            ctx.lineWidth = 1.6;
-            ctx.translate(-1.5, -1.5);
             ctx.stroke();
           } else if (bug.type.id === 'butterfly') {
             bug.trail.forEach((pt, idx) => {
@@ -3669,27 +2328,852 @@
 
         const hopBoost = 1 + (bug.hopAir || 0) * 0.42;
         const BUG_SIZE_MULT = 2 * stackSizeMult(bug);
-        const id = bug.type.id;
-        const painter = BUG_PAINTERS[id];
-        // 出生时 Q 弹地冒出来（先略微放大再回弹）
-        const pop = bug.scale < 1 ? Math.max(0.1, bdEaseOutBack(bug.scale)) : 1;
-        const S = pop * hopBoost * BUG_SIZE_MULT;
-        bug._S = S;
-        const A = animateBug(bug, S);
-        if (painter) bdDrawShadow(bug, A, S, id);
-        // 走路时身体随步伐左右轻摆
-        const yaw = painter && BD_STRIDE[id] && id !== 'snail' && id !== 'caterpillar'
-          ? Math.sin(A.gait) * 0.035 * Math.min(1, A.move) : 0;
-        ctx.scale(S, S);
-        ctx.rotate(bug.angle + yaw + (bug.dizzy > 0 ? Math.sin(frameCount * 0.5) * 0.4 : 0));
+        ctx.scale(bug.scale * hopBoost * BUG_SIZE_MULT, bug.scale * hopBoost * BUG_SIZE_MULT);
+        ctx.rotate(bug.angle + (bug.dizzy > 0 ? Math.sin(frameCount * 0.5) * 0.4 : 0));
 
         ctx.strokeStyle = '#2b2a29';
         ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        if (painter) {
-          painter(bug, A, j);
+        const id = bug.type.id;
+
+        if (id === 'ladybug' || id === 'golden') {
+          // 六条手绘小腿
+          for (let side of [-1, 1]) {
+            for (let i = -1; i <= 1; i++) {
+              const offset = (i === 0 ? -legSwing : legSwing) * side * 0.6;
+              ctx.beginPath();
+              ctx.moveTo(i * 6, side * 11);
+              ctx.lineTo(i * 8 + offset, side * 19);
+              ctx.stroke();
+            }
+          }
+
+          // 触角
+          ctx.beginPath();
+          ctx.moveTo(13, -4); ctx.quadraticCurveTo(21, -10, 23, -7);
+          ctx.moveTo(13, 4); ctx.quadraticCurveTo(21, 10, 23, 7);
+          ctx.stroke();
+
+          // 身体外壳
+          ctx.fillStyle = bug.type.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 16 + j * 0.5, 13 - j * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 头部
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(13, 0, 6.5, -Math.PI * 0.55, Math.PI * 0.55);
+          ctx.fill();
+
+          // 中缝线
+          ctx.beginPath();
+          ctx.moveTo(-15, 0);
+          ctx.lineTo(9, 0);
+          ctx.stroke();
+
+          // 斑点或黄金星光
+          if (id === 'ladybug') {
+            ctx.fillStyle = '#2b2a29';
+            [[-6, -6], [2, -7], [-6, 6], [2, 7]].forEach(([px, py]) => {
+              ctx.beginPath();
+              ctx.arc(px, py, 2.4, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          } else {
+            // 黄金甲虫闪光
+            ctx.strokeStyle = '#fff9db';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-5, -5); ctx.lineTo(1, -5);
+            ctx.moveTo(-2, -8); ctx.lineTo(-2, -2);
+            ctx.stroke();
+          }
+
+          // 可爱大眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(15, -3, 2.5, 0, Math.PI * 2);
+          ctx.arc(15, 3, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(16, -3, 1.1, 0, Math.PI * 2);
+          ctx.arc(16, 3, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'caterpillar') {
+          // 蠕动节段
+          const segs = 4;
+          for (let i = segs - 1; i >= 0; i--) {
+            const sx = -i * 9 + 10;
+            const sy = Math.sin(bug.wigglePhase + i * 1.1) * 3.2;
+            const r = i === 0 ? 9.5 : 8 - i * 0.6;
+
+            // 小短腿
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + r - 2);
+            ctx.lineTo(sx - 2, sy + r + 5);
+            ctx.moveTo(sx, sy - r + 2);
+            ctx.lineTo(sx - 2, sy - r - 5);
+            ctx.stroke();
+
+            ctx.fillStyle = i % 2 === 0 ? '#8ac926' : '#a7e048';
+            ctx.beginPath();
+            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          // 触角 & 眼睛
+          const hy = Math.sin(bug.wigglePhase) * 3.2;
+          ctx.beginPath();
+          ctx.moveTo(18, hy - 3); ctx.lineTo(25, hy - 8);
+          ctx.moveTo(18, hy + 3); ctx.lineTo(25, hy + 8);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(14, hy - 3.5, 2.8, 0, Math.PI * 2);
+          ctx.arc(14, hy + 3.5, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(15, hy - 3.5, 1.3, 0, Math.PI * 2);
+          ctx.arc(15, hy + 3.5, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'ant') {
+          // 蚂蚁三节身体 + 6条长腿
+          for (let side of [-1, 1]) {
+            for (let i = -1; i <= 1; i++) {
+              const swing = (i === 0 ? -legSwing : legSwing) * side;
+              ctx.beginPath();
+              ctx.moveTo(i * 4, side * 4);
+              ctx.lineTo(i * 7 + swing * 0.7, side * 14);
+              ctx.stroke();
+            }
+          }
+          ctx.fillStyle = '#4a4e69';
+          // 腹部
+          ctx.beginPath();
+          ctx.ellipse(-10, 0, 7.5, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 胸部
+          ctx.beginPath();
+          ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 头部
+          ctx.beginPath();
+          ctx.arc(9, 0, 5.8, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 触角
+          ctx.beginPath();
+          ctx.moveTo(13, -3); ctx.lineTo(20, -8);
+          ctx.moveTo(13, 3); ctx.lineTo(20, 8);
+          ctx.stroke();
+          // 眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(11, -2.5, 1.8, 0, Math.PI * 2);
+          ctx.arc(11, 2.5, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'bee') {
+          // 扇动的半透明小翅膀
+          const flap = Math.sin(frameCount * 0.9 + bug.wigglePhase) * 0.35;
+          ctx.fillStyle = 'rgba(220, 245, 255, 0.85)';
+          ctx.save();
+          ctx.rotate(-0.4 + flap);
+          ctx.beginPath();
+          ctx.ellipse(-1, -13, 6, 10, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+
+          ctx.save();
+          ctx.rotate(0.4 - flap);
+          ctx.beginPath();
+          ctx.ellipse(-1, 13, 6, 10, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+
+          // 尾针
+          ctx.beginPath();
+          ctx.moveTo(-14, 0); ctx.lineTo(-20, 0);
+          ctx.stroke();
+
+          // 身体
+          ctx.fillStyle = '#ffca3a';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 14, 10, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+
+          // 黑色条纹
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-5, -9); ctx.lineTo(-5, 9);
+          ctx.moveTo(2, -9.5); ctx.lineTo(2, 9.5);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(9, -3.2, 2.5, 0, Math.PI * 2);
+          ctx.arc(9, 3.2, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(10, -3.2, 1.2, 0, Math.PI * 2);
+          ctx.arc(10, 3.2, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'snail') {
+          // 慢吞吞蜗牛：软软身体 + 螺旋手绘壳 + 眼柄触角（被碰到就缩进壳里）
+          const hiding = bug.ia && bug.ia.kind === 'hide';
+          if (hiding) ctx.translate(Math.sin(frameCount * 0.9) * 0.6, 0);
+          if (!hiding) {
+          ctx.fillStyle = '#ffe8cc';
+          ctx.beginPath();
+          ctx.ellipse(2, 0, 18, 6.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+
+          // 眼柄触角
+          ctx.beginPath();
+          ctx.moveTo(16, -3); ctx.lineTo(24, -7);
+          ctx.moveTo(16, 3); ctx.lineTo(24, 7);
+          ctx.stroke();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(24, -7, 2.2, 0, Math.PI * 2);
+          ctx.arc(24, 7, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          }
+
+          // 螺旋外壳
+          ctx.fillStyle = '#e9c46a';
+          ctx.beginPath();
+          ctx.arc(-4, 0, 11.5, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let t = 0; t < 11; t += 0.4) {
+            const rr = t * 0.85;
+            const px = -4 + Math.cos(t) * rr;
+            const py = Math.sin(t) * rr;
+            if (t === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+
+        } else if (id === 'rhino') {
+          // 独角仙：厚重深棕铠甲 + 帅气大弯角
+          for (let side of [-1, 1]) {
+            for (let i = -1; i <= 1; i++) {
+              const sw = (i === 0 ? -legSwing : legSwing) * side * 0.5;
+              ctx.beginPath();
+              ctx.moveTo(i * 7, side * 12);
+              ctx.lineTo(i * 10 + sw, side * 21);
+              ctx.stroke();
+            }
+          }
+          // 标志性独角
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(16, 0);
+          ctx.quadraticCurveTo(26, -2, 31, -8);
+          ctx.moveTo(24, -3);
+          ctx.lineTo(28, 3);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 铠甲身躯
+          ctx.fillStyle = '#6c4a32';
+          ctx.beginPath();
+          ctx.ellipse(-2, 0, 18, 14, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 胸甲分界
+          ctx.beginPath();
+          ctx.moveTo(7, -12); ctx.quadraticCurveTo(4, 0, 7, 12);
+          ctx.moveTo(-20, 0); ctx.lineTo(5, 0);
+          ctx.stroke();
+          // 眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(13, -4, 2.3, 0, Math.PI * 2);
+          ctx.arc(13, 4, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'grasshopper') {
+          // 大蚂蚱：绿色细长身躯 + 折叠大弹跳后腿
+          for (let side of [-1, 1]) {
+            // 折叠跳跃大后腿
+            ctx.beginPath();
+            ctx.moveTo(-4, side * 6);
+            ctx.lineTo(-14, side * 19);
+            ctx.lineTo(-22, side * 10);
+            ctx.stroke();
+            // 前中腿
+            ctx.beginPath();
+            ctx.moveTo(5, side * 5); ctx.lineTo(8 + legSwing * 0.4, side * 13);
+            ctx.moveTo(11, side * 4); ctx.lineTo(14 - legSwing * 0.4, side * 11);
+            ctx.stroke();
+          }
+          // 长触角
+          ctx.beginPath();
+          ctx.moveTo(17, -3); ctx.quadraticCurveTo(25, -10, 29, -8);
+          ctx.moveTo(17, 3); ctx.quadraticCurveTo(25, 10, 29, 8);
+          ctx.stroke();
+          // 细长绿身
+          ctx.fillStyle = '#52b788';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 18, 6.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(14, -3, 2.5, 0, Math.PI * 2);
+          ctx.arc(14, 3, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(15, -3, 1.2, 0, Math.PI * 2);
+          ctx.arc(15, 3, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'butterfly') {
+          // 花蝴蝶：宽幅缓慢扇动的彩色手绘双翅
+          const flap = 0.55 + Math.abs(Math.sin(frameCount * 0.16 + bug.wigglePhase)) * 0.55;
+          ctx.fillStyle = bug.wingColor;
+          for (let side of [-1, 1]) {
+            // 前翅
+            ctx.beginPath();
+            ctx.ellipse(3, side * 13 * flap, 11, 12 * flap, side * 0.25, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 后翅
+            ctx.beginPath();
+            ctx.ellipse(-7, side * 10 * flap, 8, 9 * flap, -side * 0.2, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 翅膀小圆斑
+            ctx.fillStyle = '#fff9db';
+            ctx.beginPath();
+            ctx.arc(4, side * 14 * flap, 3.2 * flap, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = bug.wingColor;
+          }
+          // 细长身体与卷曲触角
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 12, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(11, -1); ctx.quadraticCurveTo(18, -8, 21, -6);
+          ctx.moveTo(11, 1); ctx.quadraticCurveTo(18, 8, 21, 6);
+          ctx.stroke();
+
+        } else if (id === 'spider') {
+          // 八脚蜘蛛：8 条折弯细长腿 + 圆圆肚子 + 多只呆萌小眼
+          for (let side of [-1, 1]) {
+            for (let i = 0; i < 4; i++) {
+              const bx = -4 + i * 3.5;
+              const spread = (i - 1.5) * 6.5;
+              const sw = (i % 2 === 0 ? legSwing : -legSwing) * 0.55;
+              ctx.beginPath();
+              ctx.moveTo(bx, side * 5);
+              ctx.lineTo(bx + spread * 0.6, side * 14);
+              ctx.lineTo(bx + spread + sw, side * 21);
+              ctx.stroke();
+            }
+          }
+          // 腹部与头胸
+          ctx.fillStyle = '#343a40';
+          ctx.beginPath();
+          ctx.arc(-6, 0, 9.5, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(6, 0, 6, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 腹部小红印记
+          ctx.fillStyle = '#ff6b6b';
+          ctx.beginPath();
+          ctx.arc(-7, 0, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          // 四只小圆眼
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(10, -2.2, 1.8, 0, Math.PI * 2);
+          ctx.arc(10, 2.2, 1.8, 0, Math.PI * 2);
+          ctx.arc(8, -4.5, 1.2, 0, Math.PI * 2);
+          ctx.arc(8, 4.5, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'mosquito') {
+          // 讨厌蚊子：超细长嘴针 + 高频狂抖窄翅 + 斑纹细腹
+          const buzz = Math.sin(frameCount * 1.4 + bug.wigglePhase) * 0.45;
+          ctx.fillStyle = 'rgba(230, 240, 250, 0.78)';
+          ctx.save();
+          ctx.rotate(-0.45 + buzz);
+          ctx.beginPath();
+          ctx.ellipse(0, -11, 3.5, 10, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+          ctx.save();
+          ctx.rotate(0.45 - buzz);
+          ctx.beginPath();
+          ctx.ellipse(0, 11, 3.5, 10, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+
+          // 细长吸血嘴针
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(10, 0); ctx.lineTo(22, 0);
+          ctx.stroke();
+          // 斑纹细长腹
+          ctx.fillStyle = '#5c677d';
+          ctx.beginPath();
+          ctx.ellipse(-4, 0, 10, 3.2, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(7, 0, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'cockroach') {
+          // 大蟑螂：扁长红棕油亮背甲 + 超长甩动触须 + 高速飞奔六腿
+          for (let side of [-1, 1]) {
+            for (let i = -1; i <= 1; i++) {
+              const sw = (i === 0 ? -legSwing : legSwing) * side * 1.1;
+              ctx.beginPath();
+              ctx.moveTo(i * 7, side * 7);
+              ctx.lineTo(i * 9 + sw, side * 17);
+              ctx.stroke();
+            }
+          }
+          // 两根超长甩动触须
+          const whip = Math.sin(frameCount * 0.45 + bug.wigglePhase) * 4;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(15, -3); ctx.quadraticCurveTo(25, -14 + whip, 33, -12 - whip);
+          ctx.moveTo(15, 3); ctx.quadraticCurveTo(25, 14 - whip, 33, 12 + whip);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 尾须
+          ctx.beginPath();
+          ctx.moveTo(-17, -2); ctx.lineTo(-22, -5);
+          ctx.moveTo(-17, 2); ctx.lineTo(-22, 5);
+          ctx.stroke();
+
+          // 扁长红棕身躯
+          ctx.fillStyle = '#8d3b1b';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 18, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 背部高光条纹
+          ctx.strokeStyle = '#c86d42';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-12, -2); ctx.lineTo(10, -2);
+          ctx.stroke();
+          ctx.strokeStyle = '#2b2a29';
+
+        } else if (id === 'dragonfly') {
+          // 蓝蜻蜓：细长青蓝长尾 + 两对透明长翅 + 大复眼
+          const flap = Math.sin(frameCount * 1.1 + bug.wigglePhase) * 0.18;
+          ctx.fillStyle = 'rgba(208, 245, 255, 0.78)';
+          for (const wx of [3, -4]) {
+            ctx.save();
+            ctx.translate(wx, 0);
+            ctx.rotate(flap);
+            ctx.beginPath();
+            ctx.ellipse(0, -16, 3.6, 15, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.rotate(-flap * 2);
+            ctx.beginPath();
+            ctx.ellipse(0, 16, 3.6, 15, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          // 细长分节蓝尾
+          ctx.fillStyle = '#22b8cf';
+          ctx.beginPath();
+          ctx.roundRect(-24, -2.6, 28, 5.2, 3);
+          ctx.fill(); ctx.stroke();
+          // 胸甲与大复眼
+          ctx.beginPath();
+          ctx.ellipse(6, 0, 5.5, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#15aabf';
+          ctx.beginPath();
+          ctx.arc(12, -3, 3.2, 0, Math.PI * 2);
+          ctx.arc(12, 3, 3.2, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        } else if (id === 'firefly') {
+          // 小萤火虫：圆滚滚的小身子 + 一闪一闪的发光屁股
+          const glow = 0.5 + 0.5 * Math.sin(frameCount * 0.07 + bug.wigglePhase * 0.3);
+          ctx.save();
+          ctx.fillStyle = '#fff3bf';
+          ctx.globalAlpha *= 0.18 + glow * 0.32;
+          ctx.beginPath();
+          ctx.arc(-9, 0, 11 + glow * 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha *= 0.9;
+          ctx.beginPath();
+          ctx.arc(-9, 0, 7 + glow * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 扑扇的小翅膀
+          const flap = Math.sin(frameCount * 0.8 + bug.wigglePhase) * 0.3;
+          ctx.fillStyle = 'rgba(220, 245, 255, 0.8)';
+          for (let side of [-1, 1]) {
+            ctx.save();
+            ctx.rotate(side * (0.55 + flap));
+            ctx.beginPath();
+            ctx.ellipse(-2, side * 9, 4.5, 8, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+
+          // 发光的尾巴（亮的时候更白）
+          ctx.fillStyle = '#ffe066';
+          ctx.beginPath();
+          ctx.ellipse(-8, 0, 7, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.save();
+          ctx.globalAlpha *= glow * 0.7;
+          ctx.fillStyle = '#fffbe6';
+          ctx.fill();
+          ctx.restore();
+          ctx.stroke();
+
+          // 身体和橙色小脑袋
+          ctx.fillStyle = '#495057';
+          ctx.beginPath();
+          ctx.ellipse(2, 0, 7, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ff922b';
+          ctx.beginPath();
+          ctx.arc(9.5, 0, 4.6, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+
+          // 小触角
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(13, -2); ctx.quadraticCurveTo(18, -6, 20, -4);
+          ctx.moveTo(13, 2); ctx.quadraticCurveTo(18, 6, 20, 4);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(11, -2.4, 2, 0, Math.PI * 2);
+          ctx.arc(11, 2.4, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(11.8, -2.4, 1, 0, Math.PI * 2);
+          ctx.arc(11.8, 2.4, 1, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'pillbug') {
+          // 西瓜虫：一节一节的灰色小盔甲，受惊或者心血来潮时缩成小球滚走
+          const curled = bug.state === 'roll' || (bug.ia && bug.ia.kind === 'flee');
+          if (curled) {
+            ctx.save();
+            ctx.rotate(bug.rollPhase || 0);
+            ctx.fillStyle = '#8d99ae';
+            ctx.beginPath();
+            ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 球上的环纹
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let k = -2; k <= 2; k++) {
+              ctx.moveTo(k * 4, -Math.sqrt(132 - k * k * 16) * 0.95);
+              ctx.quadraticCurveTo(k * 4 + 2.5, 0, k * 4, Math.sqrt(132 - k * k * 16) * 0.95);
+            }
+            ctx.stroke();
+            ctx.lineWidth = 2.4;
+            // 高光
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.beginPath();
+            ctx.arc(-3, -3, 5.5, Math.PI * 1.05, Math.PI * 1.45);
+            ctx.stroke();
+            ctx.strokeStyle = '#2b2a29';
+            ctx.restore();
+          } else {
+            // 一排小短腿
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let side of [-1, 1]) {
+              for (let i = 0; i < 6; i++) {
+                const lx = -10 + i * 4;
+                const sw = (i % 2 === 0 ? legSwing : -legSwing) * 0.35;
+                ctx.moveTo(lx, side * 9);
+                ctx.lineTo(lx + sw, side * 14);
+              }
+            }
+            ctx.stroke();
+            ctx.lineWidth = 2.4;
+
+            // 尾巴两根小刺
+            ctx.beginPath();
+            ctx.moveTo(-15, -3); ctx.lineTo(-19, -5);
+            ctx.moveTo(-15, 3); ctx.lineTo(-19, 5);
+            ctx.stroke();
+
+            // 盔甲身体
+            ctx.fillStyle = '#8d99ae';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 16 + j * 0.4, 11 - j * 0.4, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 一节一节的分界
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let k = -2; k <= 2; k++) {
+              const sx = k * 4.6 - 1;
+              const hh = 10.5 * Math.sqrt(1 - (sx / 16) * (sx / 16));
+              ctx.moveTo(sx, -hh);
+              ctx.quadraticCurveTo(sx + 2.4, 0, sx, hh);
+            }
+            ctx.stroke();
+            ctx.lineWidth = 2.4;
+            // 小脑袋
+            ctx.fillStyle = '#5c677d';
+            ctx.beginPath();
+            ctx.ellipse(14, 0, 4.5, 6.5, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 弯弯短触角
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(17, -3); ctx.lineTo(21, -7); ctx.lineTo(24, -6);
+            ctx.moveTo(17, 3); ctx.lineTo(21, 7); ctx.lineTo(24, 6);
+            ctx.stroke();
+            ctx.lineWidth = 2.4;
+            // 眼睛
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(15, -2.6, 1.9, 0, Math.PI * 2);
+            ctx.arc(15, 2.6, 1.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#2b2a29';
+            ctx.beginPath();
+            ctx.arc(15.8, -2.6, 0.9, 0, Math.PI * 2);
+            ctx.arc(15.8, 2.6, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+        } else if (id === 'mantis') {
+          // 小螳螂：三角小脑袋 + 两把小镰刀；停下来时像树叶一样左右晃、举起镰刀
+          const praying = bug.state === 'pause';
+          if (praying) ctx.rotate(Math.sin(frameCount * 0.09 + bug.wigglePhase) * 0.12);
+          const raise = praying ? 0.5 + 0.5 * Math.sin(frameCount * 0.12 + bug.wigglePhase) : 0;
+
+          // 中、后两对细长腿
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          for (let side of [-1, 1]) {
+            const sw = legSwing * side * 0.6;
+            ctx.moveTo(1, side * 2.5); ctx.lineTo(3 + sw, side * 9); ctx.lineTo(0 + sw, side * 15);
+            ctx.moveTo(-3, side * 2.5); ctx.lineTo(-8 - sw, side * 9); ctx.lineTo(-14 - sw, side * 15);
+          }
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 肚子 + 叠着的翅膀
+          ctx.fillStyle = '#94d82d';
+          ctx.beginPath();
+          ctx.ellipse(-10, 0, 12, 5.5, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#c0eb75';
+          ctx.beginPath();
+          ctx.ellipse(-8, 0, 9, 3.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-16, 0); ctx.lineTo(-1, 0);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 细长胸
+          ctx.fillStyle = '#94d82d';
+          ctx.beginPath();
+          ctx.ellipse(5, 0, 7.5, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+
+          // 两把小镰刀（前臂）：绿色粗臂收在脑袋两边，停下来时一举一放
+          const arms = () => {
+            ctx.beginPath();
+            for (let side of [-1, 1]) {
+              const ex = 9 + raise * 4, ey = side * (9 + raise * 2);
+              const cx = 17 + raise * 5, cy = side * (8 + raise);
+              ctx.moveTo(6, side * 2.5); ctx.lineTo(ex, ey); ctx.lineTo(cx, cy);
+            }
+          };
+          ctx.lineWidth = 5; arms(); ctx.stroke();
+          ctx.strokeStyle = '#94d82d'; ctx.lineWidth = 2.2; arms(); ctx.stroke();
+          ctx.strokeStyle = '#2b2a29'; ctx.lineWidth = 2.4;
+
+          // 三角小脑袋
+          ctx.fillStyle = '#94d82d';
+          ctx.beginPath();
+          ctx.moveTo(11, -6.5);
+          ctx.lineTo(20.5, 0);
+          ctx.lineTo(11, 6.5);
+          ctx.quadraticCurveTo(9, 0, 11, -6.5);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // 长触角
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(18, -1.5); ctx.quadraticCurveTo(24, -6, 29, -9);
+          ctx.moveTo(18, 1.5); ctx.quadraticCurveTo(24, 6, 29, 9);
+          ctx.stroke();
+          // 大眼睛长在两个角上
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(12.5, -5.2, 2.6, 0, Math.PI * 2);
+          ctx.moveTo(15.1, 5.2);
+          ctx.arc(12.5, 5.2, 2.6, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.lineWidth = 2.4;
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(13.3, -5.2, 1.2, 0, Math.PI * 2);
+          ctx.arc(13.3, 5.2, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'cricket') {
+          // 唱歌蟋蟀：深棕小身子 + 折叠后腿；唱歌时翅膀微微张开快速抖动
+          const singing = bug.state === 'sing';
+          for (let side of [-1, 1]) {
+            // 折叠大后腿
+            ctx.beginPath();
+            ctx.moveTo(-3, side * 6);
+            ctx.lineTo(-11, side * 15);
+            ctx.lineTo(-18, side * 8);
+            ctx.stroke();
+            // 前、中腿
+            ctx.beginPath();
+            ctx.moveTo(4, side * 6); ctx.lineTo(7 + legSwing * 0.4, side * 13);
+            ctx.moveTo(9, side * 5); ctx.lineTo(13 - legSwing * 0.4, side * 11);
+            ctx.stroke();
+          }
+          // 尾须
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-14, -2); ctx.lineTo(-21, -5);
+          ctx.moveTo(-14, 2); ctx.lineTo(-21, 5);
+          ctx.stroke();
+          // 晃来晃去的长触角
+          const ant = Math.sin(frameCount * 0.09 + bug.wigglePhase) * 3;
+          ctx.beginPath();
+          ctx.moveTo(15, -3); ctx.quadraticCurveTo(24, -10 + ant, 31, -9 - ant);
+          ctx.moveTo(15, 3); ctx.quadraticCurveTo(24, 10 - ant, 31, 9 + ant);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+
+          // 身体
+          ctx.fillStyle = '#7f5539';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 14 + j * 0.4, 8 - j * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 背上的一对翅膀（唱歌时张开抖动）
+          ctx.fillStyle = '#b08968';
+          const open = singing ? 0.28 + Math.sin(frameCount * 1.6) * 0.08 : 0.06;
+          for (let side of [-1, 1]) {
+            ctx.save();
+            ctx.translate(5, 0);
+            ctx.rotate(Math.PI + side * open);
+            ctx.beginPath();
+            ctx.ellipse(8, side * 2.6, 9, 3.6, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          // 圆脑袋
+          ctx.fillStyle = '#582f0e';
+          ctx.beginPath();
+          ctx.arc(11.5, 0, 5.8, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 眼睛
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(13.5, -3, 2.3, 0, Math.PI * 2);
+          ctx.arc(13.5, 3, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(14.3, -3, 1.1, 0, Math.PI * 2);
+          ctx.arc(14.3, 3, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else if (id === 'moth') {
+          // 毛绒飞蛾：往后收的软乎乎大翅膀 + 羽毛触角 + 毛球身子
+          const flap = 0.6 + Math.abs(Math.sin(frameCount * 0.28 + bug.wigglePhase)) * 0.45;
+          for (let side of [-1, 1]) {
+            // 后翅
+            ctx.fillStyle = '#d0bfff';
+            ctx.beginPath();
+            ctx.ellipse(-8, side * 8 * flap, 7, 8 * flap, side * 0.3, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 前翅（往后斜着收）
+            ctx.fillStyle = '#e9e3f5';
+            ctx.beginPath();
+            ctx.ellipse(-1, side * 11 * flap, 13, 7.5 * flap, -side * 0.45, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            // 翅膀上的小圆点
+            ctx.fillStyle = '#9775fa';
+            ctx.beginPath();
+            ctx.arc(1, side * 12 * flap, 2.4 * flap, 0, Math.PI * 2);
+            ctx.arc(-6, side * 14.5 * flap, 1.4 * flap, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // 羽毛触角
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let side of [-1, 1]) {
+            ctx.moveTo(11, side * 1.5); ctx.quadraticCurveTo(16, side * 3.5, 19, side * 8.5);
+            for (let k = 1; k <= 2; k++) {
+              const t = k / 3;
+              const ax = 11 + 8 * t, ay = side * (1.5 + 7 * t * t);
+              ctx.moveTo(ax, ay); ctx.lineTo(ax + 1.8, ay - side * 1.4);
+            }
+          }
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+          // 软乎乎的身子和圆脑袋
+          ctx.fillStyle = '#f8f0e3';
+          ctx.beginPath();
+          ctx.ellipse(-1, 0, 11, 4.8, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(8, 0, 5, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // 肚子上两道小环纹
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-4, -4.2); ctx.quadraticCurveTo(-5.5, 0, -4, 4.2);
+          ctx.moveTo(-8, -3.6); ctx.quadraticCurveTo(-9.3, 0, -8, 3.6);
+          ctx.stroke();
+          ctx.lineWidth = 2.4;
+          // 黑亮大眼睛
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath();
+          ctx.arc(10.5, -2.6, 1.9, 0, Math.PI * 2);
+          ctx.arc(10.5, 2.6, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(11, -3.1, 0.7, 0, Math.PI * 2);
+          ctx.arc(11, 2.1, 0.7, 0, Math.PI * 2);
+          ctx.fill();
+
         } else if (id === 'ghost') {
           // 捣蛋小鬼：白色半透明床单身体 + 波浪下摆 + 吐舌头
           ctx.rotate(-bug.angle);
@@ -8110,6 +7594,69 @@
               bug.behaviorTimer = bug.state === 'dash' ? 28 : 40 + Math.random() * 40;
             }
             speedMult *= bug.state === 'dash' ? 1.45 : 0.78;
+          } else if (id === 'firefly') {
+            // 萤火虫：慢悠悠地画大圈飘，时快时慢
+            wobble = Math.sin(frameCount * 0.045 + bug.wigglePhase * 0.3) * 0.7;
+            speedMult *= 0.75 + 0.35 * Math.sin(frameCount * 0.03 + bug.wigglePhase);
+          } else if (id === 'pillbug') {
+            // 西瓜虫：慢慢爬，时不时缩成小球骨碌碌滚一段
+            if (bug.behaviorTimer <= 0) {
+              if (bug.state === 'roll') {
+                bug.state = 'move';
+                bug.behaviorTimer = 260 + Math.random() * 300;
+              } else {
+                bug.state = 'roll';
+                bug.targetAngle += (Math.random() - 0.5) * 1.2;
+                bug.behaviorTimer = 45 + Math.random() * 25;
+              }
+            }
+            const rolling = bug.state === 'roll' || (bug.ia && bug.ia.kind === 'flee');
+            if (bug.state === 'roll') speedMult *= 2.4;
+            if (rolling) bug.rollPhase = (bug.rollPhase || 0) + 0.25 * Math.max(1, speedMult);
+          } else if (id === 'mantis') {
+            // 螳螂：走几步就停下来摇头晃脑、举起两把小镰刀
+            if (bug.behaviorTimer <= 0) {
+              if (bug.state === 'pause') {
+                bug.state = 'move';
+                bug.targetAngle += (Math.random() - 0.5) * 1.6;
+                bug.behaviorTimer = 70 + Math.random() * 80;
+              } else {
+                bug.state = 'pause';
+                bug.behaviorTimer = 60 + Math.random() * 60;
+              }
+            }
+            speedMult *= bug.state === 'pause' ? 0 : 0.9;
+          } else if (id === 'cricket') {
+            // 蟋蟀：爬一会儿就停下来振翅唱歌，冒出小音符
+            if (bug.behaviorTimer <= 0) {
+              if (bug.state === 'sing') {
+                bug.state = 'move';
+                bug.behaviorTimer = 140 + Math.random() * 160;
+              } else {
+                bug.state = 'sing';
+                bug.behaviorTimer = 80;
+                sayBubble(bug, '♪', 80);
+              }
+            }
+            if (bug.state === 'sing' && bug.behaviorTimer % 20 === 10 && bug.scale >= 1) {
+              iaFloat(bug.x + (Math.random() - 0.5) * 20, bug.y - 34, Math.random() < 0.5 ? '♪' : '♫', '#7f5539', 0.75);
+            }
+            speedMult *= bug.state === 'sing' ? 0 : 1;
+          } else if (id === 'moth') {
+            // 飞蛾：扑扑腾腾乱飞；附近有黄金甲虫时，像扑灯一样绕着它打转
+            wobble = Math.sin(frameCount * 0.2 + bug.wigglePhase) * 0.7;
+            if (!bug.ia && frameCount % 10 === 0) {
+              let light = null, best = 280;
+              for (const o of bugs) {
+                if (o.type.id !== 'golden' || o.dead) continue;
+                const d = distTo(bug, o);
+                if (d < best) { best = d; light = o; }
+              }
+              if (light) {
+                bug.targetAngle = angleTo(bug, light) + (best < 90 ? 1.35 : 0.5);
+                bug.turnTimer = Math.max(bug.turnTimer, 12);
+              }
+            }
           } else if (id === 'ghost') {
             // 小鬼：上下飘荡，时不时隐身瞬移到别处
             wobble = Math.sin(frameCount * 0.05 + bug.wigglePhase * 0.2) * 0.6;
@@ -8194,12 +7741,8 @@
           const turnSmooth = (iaSteer && iaSteer.turn) || ((id === 'snail' || id === 'rhino') ? 0.05 : (id === 'dragonfly' || id === 'cockroach' ? 0.18 : 0.1));
           bug.angle += diff * turnSmooth;
 
-          // 起步、刹车有个加减速过程：大块头慢慢提速，蟑螂/蜘蛛一下就窜出去
-          const accel = BD_ACCEL[id] || 0.2;
-          if (bug.curMult == null || (id === 'grasshopper' && (bug.state === 'hop' || bug.curMult > 2))) bug.curMult = speedMult;
-          else bug.curMult += (speedMult - bug.curMult) * accel;
-          bug.vx = Math.cos(bug.angle + wobble) * bug.type.speed * bug.curMult;
-          bug.vy = Math.sin(bug.angle + wobble) * bug.type.speed * bug.curMult;
+          bug.vx = Math.cos(bug.angle + wobble) * bug.type.speed * speedMult;
+          bug.vy = Math.sin(bug.angle + wobble) * bug.type.speed * speedMult;
 
           bug.x += bug.vx;
           bug.y += bug.vy;
