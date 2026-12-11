@@ -1,5 +1,6 @@
 #!/bin/bash
 # 发布新版本：编译 Mac + Windows 程序，上传到 GitHub 发布页，主播那边重启程序就会自动更新
+# 也可以不用这个脚本：在 GitHub 的 Actions → 自动发布 点 Run workflow，或推一个 v 开头的标签，GitHub 会自动编译并发布
 # 用法：./release.sh v1.0.1 "这次改了什么"
 set -euo pipefail
 cd "$(dirname "$0")"
