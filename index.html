@@ -1208,7 +1208,7 @@
       }
 
       // ============================
-      // 经典角色（保留原有的相对权重、速度和互动）
+      // 经典虫虫组，普通角色沿用原有权重，三个稀有角色依次递减。
       // ============================
       const CLASSIC_TYPES = [
         {
@@ -1428,7 +1428,7 @@
         {
           id: 'monster',
           name: '小怪兽',
-          weight: 1.5,
+          weight: 1,
           radius: 24,
           speed: 1.25, // 摇摇摆摆走路，时不时停下来吼一声
           points: 99,
@@ -1440,7 +1440,7 @@
         {
           id: 'dragon',
           name: '小火龙',
-          weight: 1,
+          weight: 0.5,
           radius: 25,
           speed: 1.15, // 慢悠悠踱步，时不时停下来朝附近的虫子喷火
           points: 120,
@@ -1486,16 +1486,11 @@
       styleSelect.value = urlParams.get('style') === 'doodle' ? 'doodle' : 'pixel';
       let activePets = styleSelect.value === 'pixel' ? PIXEL_TYPES : DOODLE_TYPES;
       const BUG_TYPES = [...PIXEL_TYPES, ...DOODLE_TYPES, ...CLASSIC_TYPES];
-      const RARE_TYPES = CLASSIC_TYPES.filter(type => type.rare);
-      const BUG_POOL = CLASSIC_TYPES.filter(type => !type.rare);
 
-      // 先选组再按权重抽角色，增减种类不会改变组的总概率。
-      const PET_CHANCE = 0.95;
-      const RARE_CHANCE = 0.02;
+      // 萌宠 40%，经典虫虫 60%（含稀有角色）。先选组再按权重抽角色。
+      const PET_CHANCE = 0.40;
       function pickBugType() {
-        const roll = Math.random();
-        const pool = roll < PET_CHANCE ? activePets
-          : roll < PET_CHANCE + RARE_CHANCE ? RARE_TYPES : BUG_POOL;
+        const pool = Math.random() < PET_CHANCE ? activePets : CLASSIC_TYPES;
         let r = Math.random() * pool.reduce((sum, type) => sum + type.weight, 0);
         for (const type of pool) {
           r -= type.weight;
