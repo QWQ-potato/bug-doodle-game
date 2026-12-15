@@ -603,6 +603,73 @@
       .sound-btn { width: 28px; height: 28px; padding: 0; }
     }
 
+    .tool-row { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+    #openBook, #skillBook button {
+      font: inherit;
+      color: #35283b;
+      border: 2px solid #35283b;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    #openBook {
+      padding: 9px 13px;
+      background: #e9ddff;
+      border-radius: 14px 18px 13px 18px;
+      box-shadow: 3px 3px #35283b;
+      transform: rotate(-1.5deg);
+      font-size: 15px;
+    }
+    #openBook:hover { background: #f9dcff; }
+    #skillBook {
+      color: #35283b;
+      width: min(820px, 94vw);
+      max-height: 90vh;
+      background: #fffaeb;
+      border: 3px solid #35283b;
+      border-radius: 22px;
+      box-shadow: 5px 6px #35283b;
+      padding: 20px;
+    }
+    #skillBook::backdrop { background: #251c39aa; }
+    #skillBook header { display:flex; align-items:center; justify-content:space-between; gap: 10px; }
+    #skillBook h2 { font-size: 23px; margin: 0; }
+    #skillBook p { margin: 5px 0 16px; font: 14px/1.5 sans-serif; color: #625369; }
+    #skillBook #closeBook { width: 34px; height: 34px; background: #ffb9cd; border-radius: 50%; font-size: 21px; }
+    #skillList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    #skillList button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      padding: 10px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 2px 3px #35283b;
+      transition: transform .12s;
+    }
+    #skillList button:hover, #skillList button:focus-visible {
+      background: #fff4bd;
+      transform: translateY(-2px);
+    }
+    #skillList canvas { width: 72px; height: 72px; flex: none; border-radius: 12px; }
+    #skillList strong { font-size: 16px; display: block; }
+    #skillList small { font: 13px/1.5 sans-serif; display: block; margin-top: 4px; color: #625369; }
+    @media (max-width: 730px) {
+      #skillBook { padding: 12px; }
+      #skillBook h2 { font-size: 19px; }
+      #skillList { grid-template-columns: 1fr; gap: 8px; }
+      #skillList canvas { width: 54px; height: 54px; }
+      #skillList button { padding: 7px; gap: 8px; }
+      #skillList strong { font-size: 14px; }
+      .tool-row { gap: 6px; }
+      .weapon-bar { gap: 3px; padding: 4px; }
+      .weapon-chip { font-size: 12px; padding: 5px; }
+      #openBook { font-size: 13px; padding: 8px; }
+    }
+    @media (max-width: 350px) {
+      .tool-row { flex-wrap: wrap; justify-content: center; }
+    }
+
     /* OBS 直播透明叠加纯净模式 */
     body.obs-mode .controls-dock {
       display: none !important;
@@ -620,7 +687,7 @@
   <header class="hud-top">
     <div class="title-card">
       <h1>✏️ 涂鸦萌宠大作战</h1>
-      <div class="sub">八只新伙伴 · 送礼召唤</div>
+      <div class="sub">点宠物试放专属技能</div>
     </div>
 
     <div class="stats-group">
@@ -675,13 +742,22 @@
     </div>
   </div>
 
+  <dialog id="skillBook" aria-labelledby="bookTitle">
+    <header><h2 id="bookTitle">萌宠技能图鉴</h2><button id="closeBook" aria-label="关闭图鉴">×</button></header>
+    <p>点击角色试放技能。未在场的伙伴会先被召唤出来。</p>
+    <div id="skillList"></div>
+  </dialog>
+
   <!-- 底部操作台 -->
   <footer class="controls-dock">
-    <div class="weapon-bar" role="radiogroup" aria-label="选择清场工具">
-      <span class="weapon-label">清场道具</span>
-      <button class="weapon-chip active" data-weapon="swatter">🐾 弹弹拍</button>
-      <button class="weapon-chip" data-weapon="spray">🧴 泡泡喷雾</button>
-      <button class="weapon-chip" data-weapon="eraser">🧽 大橡皮</button>
+    <div class="tool-row">
+      <div class="weapon-bar" role="radiogroup" aria-label="选择清场工具">
+        <span class="weapon-label">清场道具</span>
+        <button class="weapon-chip active" data-weapon="swatter">🐾 弹弹拍</button>
+        <button class="weapon-chip" data-weapon="spray">🧴 泡泡喷雾</button>
+        <button class="weapon-chip" data-weapon="eraser">🧽 大橡皮</button>
+      </div>
+      <button id="openBook" aria-haspopup="dialog">技能图鉴</button>
     </div>
 
     <div class="main-buttons">
@@ -711,7 +787,7 @@
       </button>
     </div>
 
-    <div class="hint-tag">本地试玩 · 直播时由礼物召唤，OBS 自动隐藏面板</div>
+    <div class="hint-tag">点击小伙伴试放技能 · 直播时由礼物召唤，技能自动释放</div>
   </footer>
 
   <script>
@@ -1478,6 +1554,7 @@
           socialCd: 60 + Math.random() * 120, // 互动冷却，刚出生先别急着社交
           burnt: 0         // 被小火龙烤过后身上的黑灰
         };
+        if (type.pet) bug.skillReady = frameCount + iaRand(95, 270);
         if (type.rare) {
           bug.bubble = type.id === 'ghost' ? '嘿' : type.id === 'dragon' ? '呼' : '嗷';
           bug.state = 'move';
@@ -1800,7 +1877,7 @@
       function scareAround(x, y, radius, frames, sameKindId) {
         const src = { x, y };
         for (const b of bugs) {
-          if (b.type.rare || b.dead) continue;
+          if (b.type.rare || b.dead || protectedPet(b)) continue;
           if (b.ia && b.ia.kind === 'knock') continue;
           const d = Math.hypot(b.x - x, b.y - y);
           if (d > radius) continue;
@@ -2228,6 +2305,347 @@
             b.x += nx * push * wb; b.y += ny * push * wb;
           }
         }
+      }
+
+      // 萌宠技能只影响移动、表情和互动，所有退场仍走原来的礼物和计分逻辑。
+      const PET_SKILLS = {
+        citrusFox:    { trailEvery: 3, name: '橘光折返', tip: '拖着橘光冲出去，再跑回起点。' },
+        lotusFrog:    { name: '荷叶三跳', tip: '连续跳三次，落脚处长出荷叶。' },
+        sodaWhale:    { name: '苏打喷泉', tip: '喷出水柱，托起自己和两位伙伴。', friends: 2 },
+        cloudRam:     { name: '绵绵晚安', tip: '铺开云床，和两位伙伴打个盹。', friends: 2 },
+        spellCat:     { name: '星门闪现', tip: '打开两扇星门，瞬移到另一边。' },
+        cookieHam:    { name: '曲奇分享', tip: '抛出曲奇，和接住的伙伴一起加速。', friends: 1 },
+        wingPig:      { trailEvery: 2, name: '彩虹滑翔', tip: '振翅升空，身后拖出一道彩虹。' },
+        berryShroom:  { name: '大大孢子', tip: '撒出孢子，和两位伙伴一起变大。', friends: 2 },
+        berryBun:     { name: '草莓飞吻', tip: '送出飞吻，安抚一位受惊的伙伴。', friends: 1 },
+        bellCat:      { name: '铃铛舞会', tip: '摇响铃铛，带三位伙伴踩拍子跳舞。', friends: 3 },
+        sproutDrake:  { trailEvery: 15, name: '一路花开', tip: '跑过的路长出花朵，路过的伙伴加速。' },
+        starBat:      { trailEvery: 4, name: '星环回旋', tip: '绕圈飞一周，用星光画出轨迹。' },
+        bubbleSeal:   { name: '泡泡守护', tip: '给自己和一位伙伴套上防惊吓的泡泡。', friends: 1 },
+        daisyPup:     { trailEvery: 12, name: '爪印列车', tip: '招呼两位伙伴，排队跟着小爪印跑。', friends: 2 },
+        peachAxolotl: { name: '桃花净雨', tip: '花雨洗去附近的焦灰、眩晕和墨迹。', friends: 3 },
+        eggChick:     { name: '啾啾分身', tip: '变出两只跳舞的幻影，不增加数量。' }
+      };
+      const SKILL_FRAMES = 126;
+      let nextSkillAt = 0;
+      const skillProgress = c => Math.min(1, (frameCount - c.start) / SKILL_FRAMES);
+      const protectedPet = b => b.skill?.id === 'bubbleSeal';
+
+      function castPetSkill(owner, manual = false) {
+        const id = owner.type.id;
+        const spec = PET_SKILLS[id];
+        if (!spec) return;
+        // 手动演示时先收起上一个效果，方便单独看清。
+        if (manual) for (const b of bugs) b.skill = null;
+        const friends = bugs.filter(b => b !== owner && b.type.pet && !b.skill && !b.dead);
+        const needHelp = b => b.dizzy > 0 || b.ia?.kind === 'flee' || b.burnt > 0;
+        friends.sort((a, b) => {
+          const prioritize = id === 'berryBun' || id === 'peachAxolotl';
+          if (prioritize && needHelp(a) !== needHelp(b)) return needHelp(a) ? -1 : 1;
+          return distTo(owner, a) - distTo(owner, b);
+        });
+        const team = [owner, ...friends.slice(0, spec.friends || 0)];
+        const x = owner.x, y = owner.y;
+        const dir = x < width / 2 ? 1 : -1;
+        const start = frameCount + (manual ? 1 : 0);
+        const space = Math.max(0, (dir > 0 ? width - x : x) - 64 * stackSizeMult(owner));
+        const cast = { id, team, owner, x, y, dir, start, space, trail: [] };
+        for (const b of team) {
+          b.skill = cast;
+          b.socialCd = SKILL_FRAMES + 20;
+          if (b.ia && ['greet', 'follow', 'fan', 'argue', 'leave'].includes(b.ia.kind)) endIA(b);
+          if (id === 'bubbleSeal' || id === 'peachAxolotl') {
+            if (b.ia?.kind === 'flee') endIA(b);
+            b.dizzy = 0;
+          }
+          if (id === 'peachAxolotl') {
+            b.burnt = 0;
+            if (b.ia?.kind === 'burnt') endIA(b);
+          }
+        }
+        if (id === 'peachAxolotl') splats = splats.filter(s => distTo(owner, s) > 230);
+        owner.skillReady = frameCount + iaRand(540, 840);
+        nextSkillAt = frameCount + (manual ? SKILL_FRAMES + 36 : 84);
+      }
+
+      function updatePetSkills() {
+        let ready = null;
+        for (const b of bugs) {
+          if (!b.type.pet) continue;
+          const c = b.skill;
+          if (c && (c.owner.dead || skillProgress(c) >= 1)) b.skill = null;
+          if (b.skill || b.scale < 1 || b.skillReady > frameCount) continue;
+          if (!ready || b.skillReady < ready.skillReady) ready = b;
+        }
+        // 统一错开开场时间。即使一次收到几十张票，也只让一两只同时领演。
+        if (ready && frameCount >= nextSkillAt) castPetSkill(ready);
+      }
+
+      function moveWithSkill(b) {
+        const c = b.skill;
+        if (b.flowerUntil > frameCount) { b.vx *= 1.7; b.vy *= 1.7; }
+        if (!c) return;
+        const t = skillProgress(c);
+        const owner = c.owner;
+        const stop = () => { b.vx = b.vy = 0; };
+        function towards(x, y, limit) {
+          const dx = x - b.x, dy = y - b.y;
+          const k = Math.min(1, limit / Math.max(0.01, Math.hypot(dx, dy)));
+          b.vx = dx * k;
+          b.vy = dy * k;
+          if (Math.abs(dx) + Math.abs(dy) > 0.1) b.targetAngle = b.angle = Math.atan2(dy, dx);
+        }
+        switch (c.id) {
+          case 'citrusFox':
+            towards(c.x + c.dir * Math.min(235, c.space) * Math.sin(t * Math.PI), c.y, 8);
+            break;
+          case 'lotusFrog':
+            b.angle = b.targetAngle = c.dir > 0 ? 0 : Math.PI;
+            b.vx = c.dir * Math.min(3.2, c.space / 81) * Math.abs(Math.sin(t * Math.PI * 3));
+            b.vy = 0;
+            if ((frameCount - c.start) % (SKILL_FRAMES / 3) === 0) c.trail.push({ x: b.x, y: b.y + 32 });
+            break;
+          case 'spellCat':
+            stop();
+            if (t >= 0.45 && !c.warped) {
+              c.warped = true;
+              b.x = c.x + c.dir * Math.min(260, c.space);
+            }
+            break;
+          case 'starBat': {
+            const a = t * 2 * Math.PI;
+            const r = Math.min(90, width * 0.17, Math.max(20, (height - hudHeight - dockHeight - 130) / 4));
+            const sign = c.y < (height - dockHeight + hudHeight) / 2 ? 1 : -1;
+            towards(c.x + (1 - Math.cos(a)) * r * c.dir, c.y + Math.sin(a) * r * sign, 7);
+            break;
+          }
+          case 'sodaWhale': case 'cloudRam': case 'bellCat': case 'eggChick':
+            stop();
+            break;
+          case 'daisyPup': {
+            const index = c.team.indexOf(b);
+            const leader = c.team[index - 1];
+            if (!leader || leader.dead) {
+              b.vx = c.dir * Math.min(1.55, c.space / SKILL_FRAMES); b.vy = Math.cos(t * Math.PI * 3);
+            } else {
+              towards(leader.x - 80 * c.dir, leader.y, 4.8);
+            }
+            break;
+          }
+          case 'berryBun':
+            if (t < 0.45) stop();
+            else {
+              b.dizzy = 0;
+              if (b.ia?.kind === 'flee') endIA(b);
+            }
+            break;
+          case 'cookieHam':
+            if (t < 0.45) stop();
+            else { b.vx *= 2; b.vy *= 2; }
+            break;
+          case 'sproutDrake':
+            b.vx = Math.min(1.7, c.space / SKILL_FRAMES) * c.dir; b.vy = Math.sin(t * 10);
+            for (const friend of bugs) {
+              if (friend !== b && friend.type.pet && c.trail.some(p => distTo(friend, p) < 65)) {
+                friend.flowerUntil = frameCount + 80;
+              }
+            }
+            break;
+          case 'wingPig':
+            b.angle = b.targetAngle = c.dir > 0 ? 0 : Math.PI;
+            b.vx = c.dir * Math.min(2.6, c.space / SKILL_FRAMES); b.vy = Math.sin(t * Math.PI * 4) * 1.4;
+            break;
+        }
+        if (b !== owner) return;
+        const every = PET_SKILLS[c.id].trailEvery;
+        if (every && (frameCount - c.start) % every === 0) {
+          c.trail.push({x: b.x, y: b.y - skillLift(b)});
+          if (c.trail.length > (c.id === 'starBat' ? 32 : 16)) c.trail.shift();
+        }
+      }
+
+      function skillLift(b) {
+        const c = b.skill;
+        if (!c) return 0;
+        const t = skillProgress(c);
+        const arc = Math.sin(Math.PI * t);
+        let lift = 0;
+        if (c.id === 'lotusFrog') lift = 53 * Math.abs(Math.sin(3 * Math.PI * t));
+        if (c.id === 'sodaWhale') lift = 62 * arc;
+        if (c.id === 'wingPig') lift = 40 * arc;
+        if (c.id === 'bellCat') lift = 23 * Math.abs(Math.sin(t * Math.PI * 5));
+        if (c.id === 'cloudRam') lift = 12 * arc;
+        return Math.max(0, Math.min(lift, b.y - hudHeight - 46 * stackSizeMult(b)));
+      }
+
+      // 技能图案使用原游戏的描边与调色板。所有坐标随施法者或接收者移动。
+      function skillFlower(x, y, color) {
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 0.4;
+          petOval(x + 6 * Math.cos(a), y + 6 * Math.sin(a), 5, 5, color, 1.4);
+        }
+        petOval(x, y, 4, 4, '#ffdc55', 1.5);
+      }
+      function skillHeart(x, y, scale = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        petPath('M0 10 L-10 0 Q-14 -12 -4 -10 L0 -6 Q9 -15 11 -4 Q11 2 0 10Z', '#ff6b95', 2);
+        petOval(-5, -5, 2, 2, '#fff');
+        ctx.restore();
+      }
+      function drawSkillTrail(c, t) {
+        const path = c.trail;
+        if (c.id === 'wingPig' && path.length > 1) {
+          ctx.lineWidth = 5;
+          ['#ff789f', '#ffdf51', '#63e6ac', '#6fcafa', '#b89aff'].forEach((color, j) => {
+            ctx.strokeStyle = color;
+            ctx.beginPath();
+            path.forEach((p, i) => ctx.lineTo(p.x, p.y + (j - 2) * 5 + Math.sin(i / 3 + t * 16) * 2));
+            ctx.stroke();
+          });
+          return;
+        }
+        path.forEach((p, i) => {
+          const f = (i + 1) / path.length;
+          if (c.id === 'lotusFrog') {
+            petOval(p.x, p.y, 35, 12, '#6bc68555', 1.5);
+            petOval(p.x, p.y - 2, 27, 10, '#83dd67', 2);
+            skillFlower(p.x - 15, p.y - 9, '#ffacc6');
+          } else if (c.id === 'sproutDrake') {
+            skillFlower(p.x, p.y + 22, i % 2 ? '#fffdfa' : '#ffadbf');
+          } else if (c.id === 'daisyPup') {
+            const y = p.y + (i % 2 ? 9 : -9);
+            petOval(p.x, y, 6, 5, '#c87d53', 1);
+            for (let k = -1; k <= 1; k++) petOval(p.x + 7 * c.dir, y + k * 5, 2, 2, '#c87d53', 1);
+          } else if (c.id === 'starBat') {
+            petStar(p.x, p.y, f * Math.PI + t * 4);
+          } else {
+            petOval(p.x, p.y + 5 * Math.sin(i * 2), 3 + f * 10, 3 + f * 7, i % 2 ? '#ffa137' : '#ffe96e');
+          }
+        });
+      }
+
+      function drawSkillPet(b) {
+        const c = b.skill;
+        const t = skillProgress(c), a = t * Math.PI * 2;
+        const pulse = Math.sin(Math.PI * t);
+        const x = b.x, y = b.y - skillLift(b), size = stackSizeMult(b);
+        const lead = b === c.owner;
+        ctx.save();
+        ctx.lineCap = ctx.lineJoin = 'round';
+        ctx.globalAlpha = Math.min(1, pulse * 5);
+        if (lead) drawSkillTrail(c, t);
+        if (c.id === 'sodaWhale') {
+          for (let k = -2; k <= 2; k++) {
+            const dx = k * 6;
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = k % 2 ? '#64caf9' : '#aeffff';
+            ctx.beginPath();
+            ctx.moveTo(x + dx, b.y + 24);
+            ctx.quadraticCurveTo(x + dx, y - 22, x + dx * 4, y + 19);
+            ctx.stroke();
+            petOval(x + dx * 4, y + 24 + Math.sin(k + a * 4) * 8, 4, 5, '#7de5ff', 1);
+          }
+        } else if (c.id === 'cloudRam') {
+          for (let k = -2; k <= 2; k++) petOval(x + k * 17, y + 32 + k % 2 * 4, 18, 14, '#f7ebff', 1.6);
+          ctx.fillStyle = '#8854d9';
+          ctx.font = 'bold 20px monospace';
+          ctx.fillText('Zzz', x + 22, y - 34 - pulse * 14);
+        } else if (c.id === 'spellCat') {
+          for (const dx of [0, c.dir * Math.min(260, c.space)]) {
+            const cx = c.x + dx;
+            petOval(cx, c.y, 36, 45, '#865ae69c', 2);
+            petOval(cx, c.y, 27, 37, '#393075', 2);
+            for (let i = 0; i < 8; i++) petStar(cx + 34 * Math.cos(a + i * Math.PI / 4), c.y + 42 * Math.sin(a + i * Math.PI / 4), a);
+          }
+        } else if (c.id === 'eggChick') {
+          for (const sign of [-1, 1]) {
+            ctx.save();
+            ctx.translate(x + sign * 80 * pulse, y - Math.abs(Math.sin(a * 2)) * 26);
+            ctx.scale(1.55 * sign, 1.55);
+            ctx.globalAlpha *= 0.78;
+            drawPet(b);
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(x, y);
+        if (c.id === 'berryShroom') ctx.scale(1 + 0.42 * pulse, 1 + 0.42 * pulse);
+        if (c.id === 'bellCat') ctx.rotate(0.23 * Math.sin(5 * a));
+        if (c.id === 'spellCat') ctx.globalAlpha = Math.min(1, Math.abs(t - 0.45) * 7);
+        ctx.translate(-b.x, -b.y);
+        drawBug(b);
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, pulse * 5);
+        ctx.lineJoin = 'round';
+        if (c.id === 'bubbleSeal') {
+          const r = 54 * size + Math.sin(a * 3) * 3;
+          petOval(x, y, r, r, '#87efff31', 2);
+          ctx.strokeStyle = '#82edff'; ctx.lineWidth = 4;
+          ctx.stroke();
+          petOval(x - r * 0.48, y - r * 0.67, 10, 4, '#fff', 0, -0.6);
+        } else if (c.id === 'bellCat') {
+          ctx.font = 'bold 26px sans-serif';
+          ctx.fillStyle = '#ee5179';
+          ctx.fillText('♫', x + 34 * Math.sin(a * 2), y - 45);
+          ctx.fillStyle = '#794eda';
+          ctx.fillText('♪', x - 40 * Math.cos(a * 2), y - 35);
+        } else if (c.id === 'peachAxolotl' || c.id === 'berryShroom') {
+          for (let i = 0; i < 7; i++) {
+            const dx = Math.sin(i * 9 + a) * 55;
+            const dy = ((i / 7 + t * 1.8) % 1 - 0.5) * 105;
+            if (c.id === 'peachAxolotl') petOval(x + dx, y + dy, 6, 3, '#ff9fc5', 1, i + a);
+            else petOval(x + dx, y - dy, 4, 4, i % 2 ? '#ffb2a5' : '#ffea75', 1);
+          }
+        } else if (c.id === 'cookieHam' || c.id === 'berryBun') {
+          if (lead && t < 0.45) {
+            const other = c.team[1]?.dead ? b : c.team[1] || b;
+            const f = t / 0.45;
+            const tx = x + (other.x - x) * f;
+            const ty = y + (other.y - y) * f - Math.sin(f * Math.PI) * 65;
+            if (c.id === 'berryBun') skillHeart(tx, ty, 1.3);
+            else {
+              petOval(tx, ty, 13, 13, '#ffbf69', 2);
+              for (let j = 0; j < 5; j++) petOval(tx + 7 * Math.cos(j * 4 + a), ty + 7 * Math.sin(j * 4 + a), 2, 2, '#864736');
+            }
+          } else if (t >= 0.45) {
+            skillHeart(x + 30 * Math.sin(a * 2), y - 40 - 13 * pulse, 0.85);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawSkillLabel(b) {
+        const c = b.skill;
+        const t = skillProgress(c);
+        const text = PET_SKILLS[c.id].name;
+        const x = Math.max(54, Math.min(width - 54, b.x));
+        const extra = c.id === 'berryShroom' || c.id === 'bellCat' ? 15 : 0;
+        const top = b.y - skillLift(b) - (69 + extra) * stackSizeMult(b);
+        const below = b.y + 61 * stackSizeMult(b);
+        const y = top < hudHeight + 16 || b.stack > 1
+          ? Math.min(height - dockHeight - 16, below) : top;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, t * 15, (1 - t) * 8);
+        ctx.translate(x, y);
+        ctx.fillStyle = '#fffdf6';
+        ctx.strokeStyle = PET_INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-49, -14, 98, 28, b.type.partner ? 3 : 14);
+        ctx.fill(); ctx.stroke();
+        petOval(-36, 0, 5, 5, b.type.color, 1.2);
+        ctx.fillStyle = PET_INK;
+        ctx.font = 'bold 15px "PingFang SC", sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText(text, 6, 1);
+        ctx.restore();
       }
 
       function updateBugInteractions() {
@@ -3077,7 +3495,8 @@
         const time = frameCount + bug.wigglePhase0 * 50;
         const resting = bug.state === 'rest' && !bug.ia;
         const scared = bug.dizzy > 0 || ['flee', 'burnt', 'knock'].includes(bug.ia?.kind);
-        const happy = resting || (bug.ia?.kind === 'greet' && bug.ia.t < 53);
+        const happy = resting || bug.skill?.id === 'cloudRam' || bug.skill?.id === 'bellCat' ||
+          (bug.skill?.id === 'berryBun' && skillProgress(bug.skill) > 0.45) || (bug.ia?.kind === 'greet' && bug.ia.t < 53);
         const blink = time % 175 < 8;
         if (bug.type.partner) {
           drawPixelPet(bug, time, scared ? 'scared' : happy ? 'happy' : blink ? 'blink' : 'normal');
@@ -3153,7 +3572,7 @@
         }
 
         // 顶部小情绪气泡
-        if (bug.bubble && bug.scale > 0.8 && !(bug.type.id === 'chameleon' && bug.camoAlpha < 0.5)) {
+        if (!bug.skill && bug.bubble && bug.scale > 0.8 && !(bug.type.id === 'chameleon' && bug.camoAlpha < 0.5)) {
           ctx.save();
           const offset = bug.type.pet ? 36 * stackSizeMult(bug) : 24;
           ctx.translate(bug.x > width - offset - 14 ? -offset : offset,
@@ -8488,6 +8907,7 @@
         const marginBottom = height - dockHeight - 30;
 
         updateBugInteractions();
+        updatePetSkills();
 
         for (const bug of bugs) {
           // 出生弹跳缩放
@@ -8751,6 +9171,7 @@
           bug.vx = Math.cos(bug.angle + wobble) * bug.type.speed * speedMult;
           bug.vy = Math.sin(bug.angle + wobble) * bug.type.speed * speedMult;
 
+          if (bug.type.pet) moveWithSkill(bug);
           bug.x += bug.vx;
           bug.y += bug.vy;
 
@@ -8793,9 +9214,11 @@
             bug.bubbleTimer = 100 + Math.random() * 180;
           }
 
-          drawBug(bug);
+          if (bug.skill) drawSkillPet(bug);
+          else drawBug(bug);
           drawStackLabel(bug);
         }
+        for (const b of bugs) if (b.skill?.owner === b) drawSkillLabel(b);
 
         // 更新并绘制大航海战舰与加农炮弹
         updateShipsAndCannons();
@@ -8967,11 +9390,83 @@
       // ============================
       // 交互事件
       // ============================
+      // 首帧前复用游戏绘制函数生成图鉴头像，不加载额外图片。
+      function initSkillBook() {
+        const book = document.getElementById('skillBook');
+        const list = document.getElementById('skillList');
+        const portraits = new Map();
+        for (const type of [...DOODLE_TYPES, ...PIXEL_TYPES]) {
+          const icon = document.createElement('canvas');
+          icon.width = icon.height = 144;
+          icon.style.background = type.color + '2b';
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, 144, 144);
+          ctx.translate(72, type.partner ? 72 : 78);
+          const scale = type.partner ? 8 / 3 : 2.35;
+          ctx.scale(scale, scale);
+          ctx.lineCap = ctx.lineJoin = 'round';
+          drawPet({ type, wigglePhase0: 0.48, wigglePhase: 0, angle: 0, vx: 0, vy: 0 });
+          ctx.restore();
+          icon.getContext('2d').drawImage(canvas, 0, 0, 144, 144, 0, 0, 144, 144);
+          portraits.set(type, icon);
+        }
+        ctx.clearRect(0, 0, width, height);
+
+        function trySkill(type) {
+          let pet = bugs.find(b => b.type === type);
+          if (!pet) {
+            if (!spawnBug(width / 2, (height + hudHeight - dockHeight) / 2, type.id)) {
+              showToast('场上满啦，先清场再试这只吧！');
+              return;
+            }
+            pet = bugs[bugs.length - 1];
+            updateHUD();
+          }
+          castPetSkill(pet, true);
+          playPopSound(1);
+        }
+        document.getElementById('openBook').addEventListener('click', () => {
+          document.getElementById('bookTitle').textContent = styleSelect.selectedOptions[0].text + '萌宠 · 技能图鉴';
+          list.replaceChildren();
+          for (const type of activePets) {
+            const skill = PET_SKILLS[type.id];
+            const button = document.createElement('button');
+            const copy = document.createElement('span');
+            const title = document.createElement('strong');
+            const tip = document.createElement('small');
+            title.textContent = type.name + ' · ' + skill.name;
+            tip.textContent = skill.tip;
+            copy.append(title, tip);
+            button.append(portraits.get(type), copy);
+            button.addEventListener('click', () => {
+              book.close();
+              trySkill(type);
+            });
+            list.append(button);
+          }
+          book.showModal();
+        });
+        document.getElementById('closeBook').addEventListener('click', () => book.close());
+        document.addEventListener('click', e => {
+          if (e.target !== document.body && e.target !== document.documentElement) return;
+          const pet = bugs.slice().reverse().find(b => b.type.pet &&
+            Math.hypot(e.clientX - b.x, e.clientY - b.y + skillLift(b)) <= bodyR(b));
+          if (pet) {
+            castPetSkill(pet, true);
+            playPopSound(1);
+          }
+        });
+      }
+
       styleSelect.addEventListener('change', () => {
         const pixel = styleSelect.value === 'pixel';
         activePets = pixel ? PIXEL_TYPES : DOODLE_TYPES;
         for (const b of bugs) {
           if (!b.type.pet || !!b.type.partner === pixel) continue;
+          b.skill = null;
+          b.flowerUntil = 0;
+          b.skillReady = frameCount + iaRand(95, 270);
           b.type = activePets.find(t => pixel ? t.partner === b.type.id : t.id === b.type.partner);
         }
         if (!localPreview && location.protocol.startsWith('http')) {
@@ -9303,6 +9798,7 @@
 
       // 仅调试预览展示全员，直播仍由礼物触发。
       if (isDebugMode) {
+        initSkillBook();
         const columns = width < 550 && height > width ? 2 : 4;
         const rows = Math.ceil(activePets.length / columns);
         const space = Math.max(120, height - dockHeight - hudHeight);
