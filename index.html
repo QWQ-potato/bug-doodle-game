@@ -152,6 +152,14 @@
       transform: rotate(0.8deg);
     }
 
+    #petStyle {
+      font-family: inherit;
+      background: #d5ffd5;
+      border-radius: 5px;
+      cursor: pointer;
+      padding-inline: 8px;
+    }
+
     .sticky-stat.bump {
       transform: scale(1.16) rotate(-2deg);
     }
@@ -579,13 +587,20 @@
 
     @media (max-width: 780px), (max-height: 660px) {
       .title-card, .hint-tag { display: none; }
-      .stats-group { margin: auto; gap: 5px; }
+      .stats-group { margin: auto; gap: 5px; justify-content: center; }
+      #petStyle { padding-inline: 3px; }
       .sticky-stat { padding: 4px 6px; font-size: 12px; }
       .sound-btn { width: 32px; height: 32px; font-size: 14px; }
       .controls-dock { gap: 8px; bottom: 12px; width: calc(100% - 16px); }
       .main-buttons { gap: 8px; }
       .doodle-btn { padding: 6px 8px; font-size: 13px; gap: 2px; box-shadow: 2px 3px 0 var(--ink); }
       .toast-bubble { max-width: 90%; white-space: normal; }
+    }
+
+    @media (max-width: 460px) {
+      .hud-top { left: 4px; right: 4px; }
+      .sticky-stat { padding: 4px; gap: 2px; }
+      .sound-btn { width: 28px; height: 28px; padding: 0; }
     }
 
     /* OBS 直播透明叠加纯净模式 */
@@ -612,6 +627,10 @@
       <div class="sticky-stat" id="statBugs">🐾 场上: <span id="bugCount">0</span></div>
       <div class="sticky-stat" id="statKilled">✨ 退场: <span id="killCount">0</span></div>
       <div class="sticky-stat" id="statScore">⭐ 得分: <span id="scoreCount">0</span></div>
+      <select id="petStyle" class="sticky-stat" aria-label="宠物画风" title="切换画风，保留场上数量和得分">
+        <option value="pixel">像素</option>
+        <option value="doodle">手绘</option>
+      </select>
       <button class="sound-btn" id="bgToggle" title="切换模拟直播间背景 / 纯透明背景">🖼️</button>
       <button class="sound-btn" id="soundToggle" title="切换音效">🔊</button>
     </div>
@@ -702,7 +721,7 @@
 
       // 服务端默认保持 OBS 透明空场。双击本地 HTML 可直接试玩，?obs=1 仍可强制透明。
       const urlParams = new URLSearchParams(window.location.search);
-      const localPreview = location.protocol === 'file:' && !location.search;
+      const localPreview = location.protocol === 'file:' && !urlParams.has('obs') && !urlParams.has('debug');
       const isDebugMode = localPreview || urlParams.get('debug') === '1';
       if (localPreview) document.body.classList.add('paper-preview');
       const isObsMode = !isDebugMode;
@@ -1362,7 +1381,7 @@
         dragon: '🐉 超稀有小火龙降临！它会朝伙伴喷火，拍 4 下才能打倒！'
       };
 
-      const PET_TYPES = [
+      const DOODLE_TYPES = [
         { id: 'berryBun', name: '草莓糯兔', draw: drawBerryBun, color: '#ff7197', speed: 1.65, points: 22 },
         { id: 'bellCat', name: '铃铛橘猫', draw: drawBellCat, color: '#ffaf49', speed: 1.35, points: 18 },
         { id: 'sproutDrake', name: '豆芽小龙', draw: drawSproutDrake, color: '#61d9a1', speed: 1.1, points: 16 },
@@ -1372,7 +1391,25 @@
         { id: 'peachAxolotl', name: '桃桃六角龙', draw: drawPeachAxolotl, color: '#ff92ae', speed: 1.05, points: 15 },
         { id: 'eggChick', name: '蛋壳啾啾', draw: drawEggChick, color: '#ffcd31', speed: 1.5, points: 20 }
       ].map(type => ({ ...type, pet: true, radius: 23, weight: 1 }));
-      const BUG_TYPES = [...PET_TYPES, ...CLASSIC_TYPES];
+      // 结对的两只共用移动习惯、分数和碰撞范围，切换画风不用重置游戏。
+      function pixelType(id, name, color, partner) {
+        const { speed, points, radius, weight, pet } = DOODLE_TYPES.find(t => t.id === partner);
+        return { id, name, color, speed, points, radius, weight, pet, partner };
+      }
+      const PIXEL_TYPES = [
+        pixelType('citrusFox', '蜜柑狐', '#ff963a', 'daisyPup'),
+        pixelType('lotusFrog', '荷花蛙', '#79df69', 'berryBun'),
+        pixelType('sodaWhale', '苏打鲸', '#52d6fa', 'bubbleSeal'),
+        pixelType('cloudRam', '云朵羊', '#d5c7fe', 'sproutDrake'),
+        pixelType('spellCat', '星帽猫', '#8755df', 'bellCat'),
+        pixelType('cookieHam', '饼干仓鼠', '#ffcb67', 'peachAxolotl'),
+        pixelType('wingPig', '飞天小猪', '#ffafc5', 'starBat'),
+        pixelType('berryShroom', '莓莓菇', '#fa485d', 'eggChick')
+      ];
+      const styleSelect = document.getElementById('petStyle');
+      styleSelect.value = urlParams.get('style') === 'doodle' ? 'doodle' : 'pixel';
+      let activePets = styleSelect.value === 'pixel' ? PIXEL_TYPES : DOODLE_TYPES;
+      const BUG_TYPES = [...PIXEL_TYPES, ...DOODLE_TYPES, ...CLASSIC_TYPES];
       const RARE_TYPES = CLASSIC_TYPES.filter(type => type.rare);
       const BUG_POOL = CLASSIC_TYPES.filter(type => !type.rare);
 
@@ -1381,7 +1418,7 @@
       const RARE_CHANCE = 0.02;
       function pickBugType() {
         const roll = Math.random();
-        const pool = roll < PET_CHANCE ? PET_TYPES
+        const pool = roll < PET_CHANCE ? activePets
           : roll < PET_CHANCE + RARE_CHANCE ? RARE_TYPES : BUG_POOL;
         let r = Math.random() * pool.reduce((sum, type) => sum + type.weight, 0);
         for (const type of pool) {
@@ -2727,10 +2764,325 @@
         petOval(3, 11.5, 1.15, 1.15, '#ffb788');
       }
 
+      // 每只像素宠物用 32×32 的透明格子分层绘制。按步态和表情缓存，整场复用。
+      const pixelFrames = new Map();
+      function pixelFrame(id, frame, expression) {
+        const key = id + ':' + frame + ':' + expression;
+        if (pixelFrames.has(key)) return pixelFrames.get(key);
+        const tile = document.createElement('canvas');
+        tile.width = tile.height = 32;
+        const pen = tile.getContext('2d');
+        const ink = '#29203f', white = '#fffefa', cream = '#fff1cb', shade = '#e6b491';
+        const rose = '#ff829c', gold = '#ffc53c', lemon = '#fff478', orange = '#ed7932';
+        const wave = [0, 1, 1, 1, 0, -1, -1, -1][frame];
+        const step = [0, 0, 1, 1, 0, 0, -1, -1][frame];
+
+        // 图层内用整数矩形和逐行色块作画，四邻域描边避免缩放时出现毛边。
+        function layer(draw) {
+          const blocks = [];
+          draw((...block) => blocks.push(block));
+          for (const [x, y, w, h] of blocks) {
+            box(x - 1, y, w + 2, h, ink);
+            box(x, y - 1, w, h + 2, ink);
+          }
+          for (const block of blocks) box(...block);
+        }
+        function box(x, y, w, h, color) {
+          pen.fillStyle = color;
+          pen.fillRect(x, y, w, h);
+        }
+        function rows(plot, x, y, pattern, colors, flip = false) {
+          pattern.forEach((line, dy) => {
+            for (let j = 0; j < line.length; j++) {
+              const c = line[j];
+              if (c !== '.') plot(flip ? 31 - x - j : x + j, y + dy, 1, 1, colors[c]);
+            }
+          });
+        }
+        function oval(plot, y, widths, color, center = 16) {
+          widths.forEach((r, i) => plot(center - r, y + i, r * 2, 1, color));
+        }
+        function feet(y, color, dark, gap = 5) {
+          for (const s of [-1, 1]) layer(p => {
+            const x = 14 + gap * s, bottom = y + s * step;
+            p(x, bottom - 3, 4, 4, dark);
+            p(x, bottom - 2, 4, 2, color);
+          });
+        }
+        function face(y, gap = 5, mouth = 'smile', blush = rose) {
+          for (const s of [-1, 1]) {
+            const x = s < 0 ? 16 - gap - 2 : 15 + gap;
+            box(x + s * 2, y + 4, 3, 1, blush);
+            box(x + s * 2 + 1, y + 4, 1, 1, '#ffacb0');
+            if (expression === 'scared') {
+              rows(box, 16 - gap - 2, y, ['##.', '.##', '##.'], {'#':ink}, s > 0);
+            } else if (expression === 'happy') {
+              box(x, y + 1, 3, 1, ink);
+              box(x, y + 2, 1, 1, ink);
+              box(x + 2, y + 2, 1, 1, ink);
+            } else if (expression === 'blink') {
+              box(x, y + 2, 3, 1, ink);
+            } else {
+              box(x, y, 3, 4, ink);
+              box(x, y, 1, 1, white);
+              box(x + 1, y + 3, 1, 1, '#806293');
+            }
+          }
+          if (!mouth) return;
+          if (expression === 'scared') box(15, y + 3, 2, 2, ink);
+          else if (mouth === 'open') rows(box, 14, y + 2, ['####','#rr#','.##.'], {'#':ink, r:rose});
+          else rows(box, 14, y + 2, ['#..#','.##.'], {'#':ink});
+        }
+        function sparkle(x, y, size) {
+          box(x - size, y, size * 2 + 1, 1, gold);
+          box(x, y - size, 1, size * 2 + 1, gold);
+          box(x, y, 1, 1, white);
+        }
+
+        switch (id) {
+          case 'citrusFox': {
+            const fur = '#ff963a', shadow = '#d85235', light = '#ffcc59';
+            // 白尾尖和一对尖耳朵
+            layer(p => rows(p, 1, 15 - wave * 2, [
+              '.ww......','wwww.....','wwwwf....','wwfwff...','wfffffl..',
+              'fffffff..','sffffff..','sffffffl.','.sffffff.','.ssffffff',
+              '..ssfffff','...ssssss'
+            ], {w:white, f:fur, s:shadow, l:light}));
+            feet(28, ink, ink);
+            layer(p => {
+              oval(p, 18, [5,6,7,7,7,7,7,6,5], shadow);
+              oval(p, 20, [4,4,4,4,4,3,2], cream);
+            });
+            layer(p => {
+              for (const flip of [false, true]) rows(p, 6, 4, [
+                'kk.....','kkk....','kllf...','lfflf..','lfpslf.','lpppsff','lpppsff','fffffff'
+              ], {k:ink,l:light,f:fur,s:shadow,p:'#ff9787'}, flip);
+              oval(p, 9, [5,7,9,10,10,11,12,11,12,11,9,7,5], fur);
+            });
+            oval(box, 10, [5,6], light);
+            for (const flip of [false,true]) rows(box, 4, 15, [
+              'w...........','.www........','wwwwww...www','.wwwwwwwwwww','...wwwwwwwww','.....ccccccc','.......ccccc'
+            ], {w:white,c:cream},flip);
+            face(13, 5, 'smile');
+            for (const x of [10,19]) box(x, 12, 3, 1, cream);
+            layer(p => {
+              p(10, 22, 12, 2, '#22b8ac');
+              p(18 + step, 24, 3, 2, '#22b8ac');
+              p(10, 22, 9, 1, '#68ffcb');
+            });
+            break;
+          }
+          case 'lotusFrog': {
+            const green = '#79df69', deep = '#28af79', lime = '#cbfc74';
+            feet(28, green, deep, 7);
+            layer(p => {
+              oval(p, 15, [7,8,9,9,10,10,10,10,9,8,7,5], deep);
+              oval(p, 18, [5,6,7,7,7,7,7,6,4], cream);
+            });
+            layer(p => {
+              for (const x of [10,22]) oval(p, 7, [2,4,5,5,5,5,5,5,4], green, x);
+              oval(p, 10, [7,8,10,11,12,12,12,12,11,10,8], green);
+              oval(p, 18, [11,10,8], deep);
+            });
+            for (const x of [10,22]) {
+              oval(box, 9, [2,3,3,3,3,2], white, x);
+              box(x - 2, 8, 3, 1, lime);
+              layer(p => {
+                const y = 21 + (x === 10 ? step : -step);
+                p(x - 2, y, 4, 3, green);
+                p(x - 2, y + 3, 4, 1, deep);
+              });
+            }
+            face(10, 6, null);
+            rows(box, 11, 15, ['#........#','.########.','..#rrrr#..','...####...'], {'#':ink,r:rose});
+            layer(p => rows(p, 16, 3 + Math.max(0,wave), [
+              '...pp....','.ppllp.p.','pplllppp.','.pgyygpgg','..sppsgg.'
+            ], {p:'#ff81af',l:'#ffc2cd',s:'#f4528e',g:deep,y:lemon}));
+            break;
+          }
+          case 'sodaWhale': {
+            const blue = '#52d6fa', sea = '#418bdf', ice = '#b8ffff';
+            layer(p => rows(p, 22, 12 - wave * 2, [
+              '.ii....ii','.bbi..ibb','.bbb.ibbb','..bbbbbbs','...sbbss.',
+              '....bbs..','...ibbs..','..ibbbs..','.ibbbs...','bbbbbs...','ssss.....'
+            ], {i:ice,b:blue,s:sea}));
+            layer(p => {
+              oval(p, 10, [4,7,9,10,11,11,12,12,12,12,12,11,10,9,7,5], sea, 14);
+              oval(p, 10, [4,7,9,10,11,11,11,11,11,11,10,9], blue, 14);
+              oval(p, 20, [6,9,10,9,7,5], ice, 14);
+              oval(p, 20, [6,9,9,7,5], white, 14);
+            });
+            box(7,13,4,1,ice); box(6,14,2,1,white);
+            layer(p => rows(p, 11, 4, ['..y..','..y..','.ywg.','.ygg.','.gyy.','gywyg','gggoo'], {y:lemon,g:gold,w:white,o:orange}));
+            pen.save(); pen.translate(-2,0); face(15, 5, 'open'); pen.restore();
+            layer(p => rows(p, 18, 21 + step, ['ibbbb','ibbbbs','.ibbbs','..sss.'], {i:ice,b:blue,s:sea}));
+            const y = 6 - wave;
+            layer(p => {p(22,y,3,3,ice);p(26,y-3,1,1,white);});
+            box(22,y,1,1,white);
+            break;
+          }
+          case 'cloudRam': {
+            const wool = '#fffaff', lilac = '#d5c7fe', woolShade = '#a390e2', tan = '#ffcd9b';
+            feet(29, '#825582', ink);
+            layer(p => {
+              oval(p, 13, [7,8,9,10,11,11,11,11,10,10,10,9,7,5], lilac);
+              for (const x of [9,16,23]) oval(p, 19, [2,4,4,4,4,4,3,2], lilac, x);
+              for (const x of [9,16,23]) oval(p, 20, [2,4,4,4,3,2], wool, x);
+            });
+            layer(p => {
+              oval(p, 7, [5,8,9,10,11,11,11,11,11,11,11,10,9,8,6], wool);
+              for (const x of [8,24]) oval(p, 13, [3,5,5,5,5,5,4,3], lilac, x);
+              for (const x of [8,24]) oval(p, 13, [3,5,5,5,5,4,3], wool, x);
+            });
+            for (const flip of [false,true]) layer(p => rows(p, 2, 9 + step, [
+              '..gggg..','.gyyyyg.','gyooooog','gyogggog','gyogygoo','ggoyygoo','.goooog.','..gggg..'
+            ], {g:gold, y:lemon, o:'#cc743f'}, flip));
+            oval(box, 10, [4,6,7,7,8,8,8,8,7,6,4], tan);
+            face(14, 4, 'smile');
+            layer(p => {
+              for (const x of [10,22]) oval(p, 5, [2,4,4,4,4,3,2], lilac, x);
+              oval(p, 3, [2,4,5,5,5,5,4,3,2], wool, 16);
+              for (const x of [10,22]) oval(p, 5, [2,4,4,4,3,2], wool, x);
+            });
+            box(14,9,1,1,lilac); box(15,10,2,1,lilac); box(17,8,1,2,lilac);
+            layer(p => {p(13+step,22,6,2,'#ff7094');p(15+step,23,2,2,gold);});
+            break;
+          }
+          case 'spellCat': {
+            const plum = '#514780', violet = '#8755df', light = '#c595ff', dark = '#5031ab';
+            layer(p => rows(p, 22, 18 - wave, [
+              '....ppp','...pppp','...pp..','....pp.','....pp.','...ppp.','ppppp..','pppp...'
+            ], {p:plum}));
+            feet(28, plum, ink, 4);
+            layer(p => {
+              oval(p, 17, [5,6,7,7,7,7,7,7,6,5], dark);
+              oval(p, 20, [5,5,4,3,2,1], violet);
+            });
+            layer(p => {
+              oval(p, 12, [7,9,10,10,11,11,11,11,10,9,7], plum);
+              for (const flip of [false,true]) rows(p, 6, 9, ['p....','pp...','prp..','prrp.','prrrp'], {p:plum,r:rose}, flip);
+            });
+            for (const x of [11,21]) oval(box, 14, [2,3,3,3,3,2], lemon, x);
+            face(16, 5, null);
+            rows(box, 13, 18, ['.w..w.','..ww..'], {w:white});
+            layer(p => {
+              oval(p, 10, [9,12,13,12], dark);
+              oval(p, 10, [9,12,13], violet);
+              rows(p, 8, 2, [
+                '.........vvvvv..','......vllllvvd..','.....vllvvvdd...',
+                '....vlvvvvvd....','...vlvvvvvvd....','..vlvvvvvvvvd...',
+                '..vvvvvvvvvvdd..','.ddddddddddddd..','.ggggggggggggo..'
+              ], {v:violet,l:light,d:dark,g:gold,o:orange});
+            });
+            box(6,12,5,1,light);
+            layer(p => rows(p, 17, 6, ['..y..','ywygg','.yyg.','.ygy.','g...g'], {y:lemon,w:white,g:gold}));
+            if (wave >= 0) sparkle(26,6,1+wave);
+            layer(p => {p(14,23,4,2,gold);p(15,25,2,1,orange);p(15,23,1,1,white);});
+            break;
+          }
+          case 'cookieHam': {
+            const fur = '#ffcb67', dark = '#e58d4a';
+            feet(29, '#ffaf96', shade, 6);
+            layer(p => {
+              for (const x of [8,24]) {
+                oval(p, 6, [2,3,4,4,4,4,3,2], dark, x);
+                oval(p, 7, [2,3,3,3,2], '#ffaf98', x);
+              }
+              oval(p, 8, [5,8,9,10,10,11,11,12,12,13,13,13,12,11,10,10,9,9,8,6], dark);
+              oval(p, 8, [5,8,9,10,10,11,11,12,12,13,13,13,12,11,10,9,8], fur);
+              oval(p, 12, [2,3,3,4,5,9,12,12,12,11,10,9,9,8,6], cream);
+              oval(p, 16, [4,8,12,12,11,9,8,7,6,5], white);
+            });
+            box(11,10,3,1,cream);
+            face(13, 5, 'open');
+            const y = 20 - Math.max(0, wave);
+            layer(p => {
+              oval(p, y, [2,3,4,4,4,4,3,2], dark);
+              oval(p, y, [2,3,4,4,4,3,2], gold);
+              for (const [x,dy] of [[14,2],[17,1],[16,4],[13,5],[18,5]]) p(x,y+dy,1,1,'#9e543c');
+            });
+            for (const x of [11,21]) layer(p => oval(p,y+2,[1,2,2,1],'#ffb199',x));
+            break;
+          }
+          case 'wingPig': {
+            const pink = '#ffafc5', deep = '#ee699a', pale = '#ffdfde';
+            // 三个位置的飞羽
+            const wing = wave > 0 ? ['ww.....','www....','wwww...','bwwww..','.wwwww.','.bwwwww','..bwwwb','...bbb.']
+              : wave < 0 ? ['.....ww','...wwww','.wwwwwb','wwwwwb.','wwbwb..','wb.b...']
+              : ['wwww...','wwwwww.','bwwwwww','.wwwwwb','.bbwwb.','...bb..'];
+            for (const flip of [false,true]) layer(p => rows(p,1,14-wave*4,wing,{w:white,b:'#bfbcff'},flip));
+            feet(26, pink, deep, 5);
+            layer(p => {
+              for (const flip of [false,true]) rows(p, 6, 7, [
+                '.ppp..','ppppp.','pddppp','pdddpp','pddddp','pdddpp'
+              ],{p:pink,d:deep},flip);
+              oval(p, 9, [4,6,8,9,9,10,10,10,10,10,10,10,9,8,7,5], deep);
+              oval(p, 9, [4,6,8,9,9,10,10,10,10,10,10,9,8,7,5], pink);
+            });
+            box(12,11,3,1,pale);
+            face(14,5,null, '#ff6987');
+            layer(p => {
+              oval(p,17,[3,4,4,4,3],deep);
+              oval(p,17,[3,4,4,3],'#ff899c');
+              p(14,18,1,2,ink);p(17,18,1,2,ink);
+            });
+            box(12,3,8,1,gold); box(11,4,1,1,orange); box(20,4,1,1,orange);
+            box(12,5,8,1,gold); box(14,3,3,1,lemon);
+            sparkle(23,4,1 + Math.max(0,wave));
+            break;
+          }
+          case 'berryShroom': {
+            const red = '#fa485d', dark = '#b62f61', light = '#ff9077';
+            feet(29, '#75d768', '#37ad71', 4);
+            layer(p => {
+              oval(p, 13, [7,8,8,9,9,9,9,9,9,9,8,8,7,6], shade);
+              oval(p, 15, [8,8,8,9,9,9,9,8,8,7,6], cream);
+              oval(p, 17, [5,7,8,8,7,6], white);
+              for (const x of [7,25]) oval(p, 21,[1,2,2,1],cream,x);
+            });
+            face(17,4,'open');
+            layer(p => {
+              oval(p, 5,[5,8,9,10,11,12,13,13,13,12],dark);
+              oval(p, 5,[5,8,9,10,11,12,13,13,13,12],red);
+              oval(p, 6,[6,8],light);
+              oval(p, 6,[3,4,4,4,3],red);
+              for (const x of [8,24]) oval(p,10,[1,2,2,2,1],cream,x);
+              oval(p,7,[2,3,3,3,2],white);
+            });
+            layer(p => rows(p, 12 + step, 2, [
+              'gg....lll','lggg.lggg','.llggggg.','...ggg...'
+            ], {g:'#45b66b',l:'#bcf36b'}));
+            break;
+          }
+        }
+        pixelFrames.set(key, tile);
+        return tile;
+      }
+
+      function drawPixelPet(bug, time, expression) {
+        const { id, partner } = bug.type;
+        const frame = Math.floor(time / 6) % 8;
+        let lift = [0,0,1,1,0,0,1,1][frame];
+        if (partner === 'starBat' || partner === 'bubbleSeal') lift = [0,1,2,1,0,-1,-2,-1][frame];
+        if (partner === 'berryBun') lift = Math.round(Math.max(0, Math.sin(bug.wigglePhase * 0.54)) * 4);
+        if (bug.state === 'rest') lift = 0;
+        const sprite = pixelFrame(id, frame, expression);
+        ctx.imageSmoothingEnabled = false;
+        if (Math.cos(bug.angle) < 0) ctx.scale(-1, 1);
+        ctx.drawImage(sprite, -24, -24 - lift * 1.5, 48, 48);
+      }
+
       function drawPet(bug) {
         const id = bug.type.id;
         const time = frameCount + bug.wigglePhase0 * 50;
         const resting = bug.state === 'rest' && !bug.ia;
+        const scared = bug.dizzy > 0 || ['flee', 'burnt', 'knock'].includes(bug.ia?.kind);
+        const happy = resting || (bug.ia?.kind === 'greet' && bug.ia.t < 53);
+        const blink = time % 175 < 8;
+        if (bug.type.partner) {
+          drawPixelPet(bug, time, scared ? 'scared' : happy ? 'happy' : blink ? 'blink' : 'normal');
+          return;
+        }
         const stride = Math.min(1, Math.hypot(bug.vx, bug.vy) / bug.type.speed);
         const walk = Math.sin(bug.wigglePhase * 0.54) * stride;
         const swing = Math.sin(time * 0.105);
@@ -2738,15 +3090,13 @@
           : id === 'berryBun' ? Math.max(0, walk) * 5
           : id === 'bubbleSeal' ? swing * 1.6 : Math.abs(walk) * 1.5;
         const stretch = 0.025 * swing + 0.012 * bob;
-        const scared = bug.dizzy > 0 || ['flee', 'burnt', 'knock'].includes(bug.ia?.kind);
         ctx.save();
         ctx.translate(0, -bob);
         ctx.rotate(walk * (id === 'eggChick' ? 0.16 : 0.075) + (scared ? swing * 0.2 : 0));
         ctx.scale(1 - stretch, 1 + stretch);
         bug.type.draw({
           swing, step: walk * 1.4, flap: Math.sin(time * 0.26), cycle: (time % 85) / 85,
-          look: Math.cos(bug.angle) * 1.15, blink: time % 175 < 8, scared,
-          happy: resting || (bug.ia?.kind === 'greet' && bug.ia.t < 53)
+          look: Math.cos(bug.angle) * 1.15, blink, scared, happy
         });
         ctx.restore();
       }
@@ -8152,20 +8502,21 @@
           // 按物种区分真实习性与速度节奏
           bug.behaviorTimer--;
           if (bug.type.pet) {
-            if (id === 'starBat' || id === 'bubbleSeal') {
+            const motion = bug.type.partner || id;
+            if (motion === 'starBat' || motion === 'bubbleSeal') {
               wobble = Math.sin(frameCount * 0.062 + bug.wigglePhase0) * 0.55;
-            } else if (id === 'berryBun') {
+            } else if (motion === 'berryBun') {
               speedMult *= 0.5 + Math.max(0, Math.sin(bug.wigglePhase * 0.54)) * 1.6;
-            } else if (id === 'daisyPup' || id === 'bellCat') {
+            } else if (motion === 'daisyPup' || motion === 'bellCat') {
               if (bug.behaviorTimer <= 0) {
-                const pup = id === 'daisyPup';
+                const pup = motion === 'daisyPup';
                 bug.state = bug.state === 'move' ? (pup ? 'dash' : 'rest') : 'move';
                 bug.behaviorTimer = bug.state === 'move' ? iaRand(140, 240) : iaRand(35, 65);
-                if (bug.state !== 'move' && !bug.ia) sayBubble(bug, pup ? '汪' : '♪', 45);
+                if (bug.state !== 'move' && !bug.ia) sayBubble(bug, id === 'citrusFox' ? '嗷' : pup ? '汪' : '♪', 45);
               }
               speedMult *= bug.state === 'rest' ? 0 : bug.state === 'dash' ? 1.65 : 1;
             } else {
-              wobble = Math.sin(bug.wigglePhase * 0.54) * (id === 'eggChick' ? 0.38 : 0.15);
+              wobble = Math.sin(bug.wigglePhase * 0.54) * (motion === 'eggChick' ? 0.38 : 0.15);
             }
           } else if (id === 'caterpillar') {
             // 毛毛虫：一伸一缩的蠕动节奏
@@ -8616,6 +8967,22 @@
       // ============================
       // 交互事件
       // ============================
+      styleSelect.addEventListener('change', () => {
+        const pixel = styleSelect.value === 'pixel';
+        activePets = pixel ? PIXEL_TYPES : DOODLE_TYPES;
+        for (const b of bugs) {
+          if (!b.type.pet || !!b.type.partner === pixel) continue;
+          b.type = activePets.find(t => pixel ? t.partner === b.type.id : t.id === b.type.partner);
+        }
+        if (!localPreview && location.protocol.startsWith('http')) {
+          const url = new URL(location.href);
+          url.searchParams.set('style', styleSelect.value);
+          history.replaceState(null, '', url);
+        }
+        showToast(pixel ? '像素小队集合！' : '手绘小队集合！');
+        playPopSound(1);
+      });
+
       btnSummon.addEventListener('click', () => {
         summonBugs(1 + (Math.random() < 0.35 ? 1 : 0));
       });
@@ -8937,9 +9304,9 @@
       // 仅调试预览展示全员，直播仍由礼物触发。
       if (isDebugMode) {
         const columns = width < 550 && height > width ? 2 : 4;
-        const rows = Math.ceil(PET_TYPES.length / columns);
+        const rows = Math.ceil(activePets.length / columns);
         const space = Math.max(120, height - dockHeight - hudHeight);
-        PET_TYPES.forEach((type, i) => {
+        activePets.forEach((type, i) => {
           const x = (i % columns + 0.5) * width / columns;
           const y = hudHeight + (Math.floor(i / columns) + 0.5) * space / rows;
           spawnBug(x, y, type.id);
