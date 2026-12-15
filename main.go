@@ -108,11 +108,19 @@ type Rules struct {
 	PesticideBaseChance float64 `json:"pesticide_base_chance"`
 	PesticidePerYuan    float64 `json:"pesticide_chance_per_yuan"`
 	PesticideMaxChance  float64 `json:"pesticide_max_chance"`
+
+	// 听歌欢呼：电脑在放音乐时，有一定概率让场上所有小伙伴排成一排 / 围成一圈欢呼
+	MusicCheer            *bool   `json:"music_cheer"`              // 开关，默认开（只在 Windows 上自动听）
+	MusicCheerChance      float64 `json:"music_cheer_chance"`       // 每次听到音乐欢呼的概率，默认 0.5
+	MusicCheerCooldownSec int     `json:"music_cheer_cooldown_sec"` // 两次欢呼至少隔多少秒；一直在放歌时也按这个间隔再抽一次，默认 180
+	MusicCheerFormation   string  `json:"music_cheer_formation"`    // random（默认，随机）| line（排成一排）| circle（围成一圈）
 }
+
+func (r *Rules) musicCheerOn() bool { return r.MusicCheer == nil || *r.MusicCheer }
 
 // GameEvent 推送给前端透明画布的事件协议
 type GameEvent struct {
-	Type        string `json:"type"`                   // summon_bug | kill_single | ship_lamp | blind_box | pesticide | gift(不掉虫子的普通礼物)
+	Type        string `json:"type"`                   // summon_bug | kill_single | ship_lamp | blind_box | pesticide | gift(不掉虫子的普通礼物) | music_cheer(听歌欢呼)
 	Count       int    `json:"count,omitempty"`        // 数量（虫子数/杀灭数/灯牌攻击次数）
 	User        string `json:"user,omitempty"`         // 观众昵称
 	UID         int    `json:"uid,omitempty"`          // 观众 UID
@@ -123,6 +131,7 @@ type GameEvent struct {
 	DurationSec int    `json:"duration_sec,omitempty"` // 战舰存活秒数（默认60秒）
 	UltHits     int    `json:"ult_hits,omitempty"`     // 累计多少个灯牌触发一次随机大招（默认5）
 	// Mode 战舰类型：lamp(老舰长灯牌，1分钟) | guard(新上舰长，30分钟自动守护) | admiral(提督至尊舰船，本场常驻)
+	// 听歌欢呼时是队形：line(排成一排) | circle(围成一圈)
 	Mode           string `json:"mode,omitempty"`
 	Power          int    `json:"power,omitempty"`            // 杀虫剂威力：消灭场上百分之几的虫子
 	UltIntervalSec int    `json:"ult_interval_sec,omitempty"` // 提督舰船自动大招间隔
@@ -531,6 +540,16 @@ func loadOrCreateConfig(path string) (*Config, error) {
 	}
 	if cfg.Rules.PesticideMaxChance <= 0 {
 		cfg.Rules.PesticideMaxChance = 0.5
+	}
+	if cfg.Rules.MusicCheerChance <= 0 {
+		cfg.Rules.MusicCheerChance = 0.5
+	} else if cfg.Rules.MusicCheerChance > 1 {
+		cfg.Rules.MusicCheerChance = 1
+	}
+	if cfg.Rules.MusicCheerCooldownSec <= 0 {
+		cfg.Rules.MusicCheerCooldownSec = 180
+	} else if cfg.Rules.MusicCheerCooldownSec < 30 {
+		cfg.Rules.MusicCheerCooldownSec = 30
 	}
 	return &cfg, nil
 }
@@ -1737,7 +1756,13 @@ func main() {
 	roomOverride := flag.Int("room", 0, "临时指定 B站直播间号（覆盖 config.json）")
 	debugFlag := flag.Bool("debug", false, "打开详细调试日志（打印每条 B站消息）")
 	noUpdate := flag.Bool("no-update", false, "启动时不检查 GitHub 新版本")
+	musicProbe := flag.Bool("music-probe", false, "内部使用：音乐识别子进程")
 	flag.Parse()
+
+	if *musicProbe {
+		runMusicProbe()
+		return
+	}
 
 	log.Printf("🐾 涂鸦萌宠大作战 版本 %s", Version)
 	cleanupOldExe(exePath)
@@ -1760,6 +1785,7 @@ func main() {
 	hub := NewWSHub()
 	stopBili := startBilibiliClient(cfg, hub)
 	defer stopBili()
+	startMusicWatcher(&cfg.Rules, hub, exePath)
 
 	mux := http.NewServeMux()
 
@@ -1878,8 +1904,11 @@ func main() {
 				Gift: gift,
 				Card: card,
 			}
+		case "music":
+			// 模拟听到音乐（必定欢呼，不看概率和冷却）：mode=line 排成一排 | circle 围成一圈 | 不填随机
+			ev = GameEvent{Type: "music_cheer", Mode: pickCheerFormation(q.Get("mode"))}
 		default:
-			http.Error(w, "usage: /api/mock?action=bug|kill|captain_lamp|guard|admiral|gift|pesticide|box&user=名字&count=1", http.StatusBadRequest)
+			http.Error(w, "usage: /api/mock?action=bug|kill|captain_lamp|guard|admiral|gift|pesticide|box|music&user=名字&count=1", http.StatusBadRequest)
 			return
 		}
 

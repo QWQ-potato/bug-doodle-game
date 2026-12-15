@@ -782,6 +782,9 @@
       <button class="doodle-btn btn-box" id="btnBlindBox" title="模拟送出心动盲盒，自动开宝箱抽纸条">
         <span>🎁</span> 心动盲盒
       </button>
+      <button class="doodle-btn btn-swarm" id="btnMusic" title="模拟直播电脑在放音乐：小伙伴排成一排或围成一圈欢呼（每次点轮流换队形）">
+        <span>🎵</span> 听歌欢呼
+      </button>
       <button class="doodle-btn btn-kill" id="btnKill">
         <span>💥</span> 清场！
       </button>
@@ -2286,6 +2289,7 @@
           for (let k = i + 1; k < n; k++) {
             const b = bugs[k];
             if (b.type.id === 'ghost' || fa !== FLYERS.has(b.type.id)) continue;
+            if (a.cheer && b.cheer) continue; // 欢呼队形里大家站好了，不互相挤
             const dx = b.x - a.x, dy = b.y - a.y;
             const minD = (ra + bodyR(b)) * 0.78;
             const d2 = dx * dx + dy * dy;
@@ -2301,6 +2305,227 @@
           }
         }
       }
+
+      // ============================
+      // 听歌欢呼：直播电脑在放音乐时（程序自动识别，概率触发），
+      // 场上所有小伙伴跑过来排成一排 / 围成一圈，跟着节拍蹦蹦跳跳为音乐欢呼。
+      // 只接管移动和表情，不会让任何小伙伴死亡，不影响计分；欢呼完各自散开继续玩。
+      // ============================
+      const CHEER_GATHER = 150;   // 跑到队形位置：2.5 秒
+      const CHEER_PARTY = 480;    // 欢呼：8 秒
+      const CHEER_WAVE = 200;     // 欢呼前 200 帧是从头到尾的「人浪」，之后一起跟着拍子蹦
+      const CHEER_BEAT = 30;      // 30 帧一拍（每分钟 120 拍）
+      const CHEER_WORDS = ['耶!', '♪', '好听!', '🎵', '哇~', '嗨起来!', '打call!', '♫', '再来一首!', '跟着唱!', '好嗨哦!', '啦啦啦'];
+      const CHEER_NOTE_COLORS = ['#e8590c', '#7048e8', '#1c7ed6', '#d6336c', '#2b8a3e', '#f08c00'];
+      let musicCheer = null;      // { mode, start, cx, cy, n }
+      let debugCheerFlip = false;
+
+      // 和移动时的边界保持一致（萌宠要多留出耳朵和翅膀的位置）
+      function cheerMoveBounds(b) {
+        const pad = b.type.pet ? 64 * stackSizeMult(b) : 0;
+        const mL = 28, mR = width - 28, mT = hudHeight + 30, mB = height - dockHeight - 30;
+        const left = Math.min(width / 2, Math.max(mL, pad));
+        const right = Math.max(width / 2, Math.min(mR, width - pad));
+        const top = Math.min(height / 2, Math.max(mT, hudHeight + pad));
+        const bottom = Math.max(top, Math.min(mB, height - dockHeight - pad));
+        return { left, right, top, bottom };
+      }
+      function cheerArea() {
+        const left = 70, right = width - 70;
+        const top = hudHeight + 90, bottom = height - dockHeight - 70;
+        return { left, right: Math.max(left + 10, right), top, bottom: Math.max(top + 10, bottom) };
+      }
+      function cheerSpacing(b) {
+        return Math.max(38, bodyR(b) * 1.75);
+      }
+
+      // 排成一排：放不下就分成几排，每排居中
+      function lineSlots(members) {
+        const A = cheerArea();
+        const avail = A.right - A.left;
+        const byY = members.slice().sort((a, b) => a.y - b.y);
+        const rows = [];
+        let row = [], used = 0;
+        for (const b of byY) {
+          const s = cheerSpacing(b);
+          if (row.length && used + s > avail) { rows.push(row); row = []; used = 0; }
+          row.push(b); used += s;
+        }
+        if (row.length) rows.push(row);
+        const rowGapWant = Math.max(...members.map(b => bodyR(b) * 2.6), 70);
+        const rowGap = rows.length > 1 ? Math.min(rowGapWant, (A.bottom - A.top) / (rows.length - 1)) : 0;
+        const cy = (A.top + A.bottom) / 2 + 20;
+        const y0 = cy - rowGap * (rows.length - 1) / 2;
+        const slots = [];
+        let seq = 0;
+        rows.forEach((r, ri) => {
+          r.sort((a, b) => a.x - b.x);
+          const total = r.reduce((s, b) => s + cheerSpacing(b), 0);
+          let x = (A.left + A.right) / 2 - total / 2;
+          for (const b of r) {
+            const s = cheerSpacing(b);
+            slots.push({ b, x: x + s / 2, y: y0 + ri * rowGap, face: -Math.PI / 2, seq: seq++ });
+            x += s;
+          }
+        });
+        return { slots, cx: (A.left + A.right) / 2, cy: y0 - 40 };
+      }
+
+      // 围成一圈：人多就往里再加一圈
+      function circleSlots(members) {
+        const A = cheerArea();
+        const cx = (A.left + A.right) / 2, cy = (A.top + A.bottom) / 2 + 10;
+        const maxR = Math.max(60, Math.min(A.right - A.left, A.bottom - A.top) / 2);
+        const total = members.reduce((s, b) => s + cheerSpacing(b), 0);
+        let r = Math.min(maxR, Math.max(80, total / (Math.PI * 2)));
+        // 离圆心远的去外圈
+        const rest = members.slice().sort((a, b) => Math.hypot(b.x - cx, b.y - cy) - Math.hypot(a.x - cx, a.y - cy));
+        const rings = [];
+        while (rest.length) {
+          const cap = Math.PI * 2 * r;
+          const ring = [];
+          let used = 0;
+          while (rest.length && (ring.length === 0 || used + cheerSpacing(rest[0]) <= cap)) {
+            used += cheerSpacing(rest[0]);
+            ring.push(rest.shift());
+          }
+          rings.push({ r, members: ring });
+          r = Math.max(45, r - 85);
+        }
+        const slots = [];
+        let seq = 0;
+        rings.forEach((ring, ri) => {
+          const ms = ring.members.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+          const step = (Math.PI * 2) / ms.length;
+          const off = -Math.PI / 2 + (ri % 2 ? step / 2 : 0);
+          ms.forEach((b, i) => {
+            const a = off + i * step;
+            const x = cx + Math.cos(a) * ring.r, y = cy + Math.sin(a) * ring.r;
+            slots.push({ b, x, y, face: Math.atan2(cy - y, cx - x), seq: seq++ });
+          });
+        });
+        return { slots, cx, cy };
+      }
+
+      function startMusicCheer(mode) {
+        if (musicCheer) return false;
+        const members = bugs.filter(b => !b.dead);
+        if (!members.length) return false;
+        if (mode !== 'line' && mode !== 'circle') mode = Math.random() < 0.5 ? 'line' : 'circle';
+        if (members.length < 3) mode = 'line';
+        const plan = mode === 'line' ? lineSlots(members) : circleSlots(members);
+        musicCheer = { mode, start: frameCount, cx: plan.cx, cy: plan.cy, n: plan.slots.length };
+        for (const s of plan.slots) {
+          const b = s.b;
+          const mb = cheerMoveBounds(b);
+          b.cheer = {
+            x: Math.min(mb.right, Math.max(mb.left, s.x)),
+            y: Math.min(mb.bottom, Math.max(mb.top, s.y)),
+            face: s.face,
+            seq: s.seq,
+            jit: Math.random() * 0.6,
+            hopH: Math.min(26, 8 + bodyR(b) * 0.35)
+          };
+          // 放下手头的事：互动、技能、各自的小习性
+          b.ia = null;
+          b.skill = null;
+          b.state = 'move';
+          b.hopAir = 0;
+          b.dizzy = 0;
+          b.fireTarget = null;
+          if (b.camoAlpha != null) b.camoAlpha = 1;
+          if (b.ghostAlpha != null) b.ghostAlpha = 0.9;
+          b.turnTimer = 9999;
+          b.bubble = null;
+          if (Math.random() < 0.5) sayBubble(b, Math.random() < 0.5 ? '♪' : '!?', 50);
+        }
+        showToast(mode === 'line' ? '🎵 听到音乐啦！小伙伴们排成一排一起欢呼～' : '🎵 听到音乐啦！小伙伴们围成一圈一起欢呼～');
+        return true;
+      }
+
+      function endMusicCheer() {
+        for (const b of bugs) {
+          if (!b.cheer) continue;
+          b.cheer = null;
+          b.turnTimer = 10 + Math.random() * 30;
+          b.targetAngle = Math.random() * Math.PI * 2;
+          b.socialCd = iaRand(60, 200);
+          if (b.type.pet) resetPetMotion(b);
+          else b.behaviorTimer = iaRand(30, 120);
+        }
+        musicCheer = null;
+      }
+
+      // 每只欢呼中的小伙伴每帧怎么动（替代平时的移动）
+      function updateCheerBug(b) {
+        const c = b.cheer;
+        const t = frameCount - musicCheer.start;
+        const dx = c.x - b.x, dy = c.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (t < CHEER_GATHER && d > 4) {
+          const step = Math.min(d, Math.max(2.4, d * 0.075));
+          b.vx = dx / d * step;
+          b.vy = dy / d * step;
+          b.targetAngle = Math.atan2(dy, dx);
+        } else {
+          b.vx = dx * 0.25;
+          b.vy = dy * 0.25;
+          const p = t - CHEER_GATHER;
+          // 站好后面朝大家，跟着拍子左右摇
+          b.targetAngle = c.face + (p > 0 ? Math.sin(p * Math.PI * 2 / (CHEER_BEAT * 2) + c.jit) * 0.32 : 0);
+        }
+        b.turnTimer = 9999;
+      }
+
+      // 欢呼时蹦多高（只影响画的位置，不改真实坐标）
+      function cheerHop(b) {
+        if (!musicCheer || !b.cheer) return 0;
+        const p = frameCount - musicCheer.start - CHEER_GATHER;
+        if (p <= 0 || p >= CHEER_PARTY) return 0;
+        const c = b.cheer;
+        const fade = Math.min(1, (CHEER_PARTY - p) / 30);
+        let h;
+        if (p < CHEER_WAVE) {
+          // 人浪：一个波从第一只传到最后一只，传两遍
+          const n = musicCheer.n;
+          const width = Math.max(3, n * 0.18);
+          const pos = ((p % (CHEER_WAVE / 2)) / (CHEER_WAVE / 2)) * (n + width * 2) - width;
+          const dist = Math.abs(pos - c.seq);
+          h = dist < width ? Math.cos((dist / width) * Math.PI / 2) : 0;
+        } else {
+          h = Math.abs(Math.sin(((p - CHEER_WAVE) * Math.PI) / CHEER_BEAT + c.jit * 0.5)) * 0.75;
+        }
+        return h * c.hopH * fade;
+      }
+
+      // 每帧：放音符、喊口号、到点散场
+      function updateMusicCheer() {
+        if (!musicCheer) return;
+        const t = frameCount - musicCheer.start;
+        const members = bugs.filter(b => b.cheer);
+        if (!members.length || t >= CHEER_GATHER + CHEER_PARTY) {
+          endMusicCheer();
+          return;
+        }
+        const p = t - CHEER_GATHER;
+        if (p === 0) {
+          iaFloat(musicCheer.cx, musicCheer.cy - 10, '🎵 为音乐欢呼! 🎵', '#e8590c', 1.35);
+          for (const b of members) if (Math.random() < 0.6) sayBubble(b, CHEER_WORDS[Math.floor(Math.random() * CHEER_WORDS.length)], 70 + Math.random() * 40);
+        }
+        if (p > 0 && p < CHEER_PARTY - 30) {
+          if (frameCount % 7 === 0) {
+            const b = members[Math.floor(Math.random() * members.length)];
+            iaFloat(b.x + iaRand(-10, 10), b.y - bodyR(b) - 14, Math.random() < 0.5 ? '♪' : '♫',
+              CHEER_NOTE_COLORS[Math.floor(Math.random() * CHEER_NOTE_COLORS.length)], 1 + Math.random() * 0.3);
+          }
+          if (frameCount % 24 === 0) {
+            const b = members[Math.floor(Math.random() * members.length)];
+            sayBubble(b, CHEER_WORDS[Math.floor(Math.random() * CHEER_WORDS.length)], 60);
+          }
+        }
+      }
+
+      if (isDebugMode) window.debugCheer = (mode) => startMusicCheer(mode);
 
       // 萌宠技能只影响移动、表情和互动，所有退场仍走原来的礼物和计分逻辑。
       const PET_SKILLS = {
@@ -2373,7 +2598,7 @@
           if (!ready || b.skillReady < ready.skillReady) ready = b;
         }
         // 统一错开开场时间。即使一次收到几十张票，也只让一两只同时领演。
-        if (ready && frameCount >= nextSkillAt) castPetSkill(ready);
+        if (ready && frameCount >= nextSkillAt && !musicCheer) castPetSkill(ready);
       }
 
       function resetPetMotion(b) {
@@ -8946,6 +9171,7 @@
 
         updateBugInteractions();
         updatePetSkills();
+        updateMusicCheer();
 
         for (const bug of bugs) {
           // 出生弹跳缩放
@@ -8959,7 +9185,9 @@
 
           // 按物种区分真实习性与速度节奏
           bug.behaviorTimer--;
-          if (bug.type.pet) {
+          if (bug.cheer) {
+            // 听歌欢呼中：先不走各自的小习性（喷火、隐身、伪装…），由欢呼队形接管
+          } else if (bug.type.pet) {
             const motion = petMotion(bug);
             speedMult *= motion.pace;
             wobble = motion.wobble;
@@ -9163,6 +9391,7 @@
           if (bug.hurtFlash > 0) bug.hurtFlash = Math.max(0, bug.hurtFlash - 0.05);
 
           // 虫际互动接管移动（追/逃/结伴/吵架/被顶飞…）
+          if (bug.cheer) bug.ia = null;
           const iaSteer = bug.ia ? steerInteraction(bug) : null;
           if (iaSteer) {
             speedMult = (bug.dizzy > 0 ? 0.35 : 1) * (bug.speedFactor || 1) * iaSteer.mult;
@@ -9200,7 +9429,8 @@
           bug.vx = Math.cos(bug.angle + wobble) * bug.type.speed * speedMult;
           bug.vy = Math.sin(bug.angle + wobble) * bug.type.speed * speedMult;
 
-          if (bug.type.pet) moveWithSkill(bug);
+          if (bug.cheer) updateCheerBug(bug);
+          else if (bug.type.pet) moveWithSkill(bug);
           if (bug.type.partner) {
             // 像素步频跟随实际位移，静止时保留缓慢的待机动作。
             const speed = Math.hypot(bug.vx, bug.vy);
@@ -9244,16 +9474,21 @@
           // 情绪气泡刷新
           bug.bubbleTimer--;
           if (bug.bubbleTimer <= 0) {
-            bug.bubble = Math.random() < 0.22 ? ['!', '?', '♪', '饿', 'zzz'][Math.floor(Math.random() * 5)] : null;
+            bug.bubble = bug.cheer
+              ? (Math.random() < 0.45 ? CHEER_WORDS[Math.floor(Math.random() * CHEER_WORDS.length)] : null)
+              : Math.random() < 0.22 ? ['!', '?', '♪', '饿', 'zzz'][Math.floor(Math.random() * 5)] : null;
             bug.bubbleTimer = 100 + Math.random() * 180;
           }
 
+          const cheerLift = bug.cheer ? cheerHop(bug) : 0;
+          if (cheerLift) bug.y -= cheerLift;
           if (bug.skill) {
             drawSkillPet(bug);
           } else {
             drawBug(bug);
             drawStackLabel(bug);
           }
+          if (cheerLift) bug.y += cheerLift;
           if (bug.mergeFlash > 0) bug.mergeFlash = Math.max(0, bug.mergeFlash - 0.04);
         }
 
@@ -9523,6 +9758,15 @@
         summonBugs(8);
       });
 
+      document.getElementById('btnMusic').addEventListener('click', () => {
+        if (bugs.length === 0) {
+          showToast('先召唤几只小伙伴，再放音乐吧！🎵');
+          return;
+        }
+        debugCheerFlip = !debugCheerFlip;
+        if (!startMusicCheer(debugCheerFlip ? 'line' : 'circle')) showToast('小伙伴们正在欢呼中～');
+      });
+
       btnShip.addEventListener('click', () => {
         summonShip({
           user: '测试舰长',
@@ -9769,6 +10013,11 @@
             try {
               const msg = JSON.parse(evt.data);
               // 船主人送了灯牌以外的礼物：自己的船也开炮
+              if (msg.type === 'music_cheer') {
+                // 电脑在放音乐（程序识别到并抽中了概率）：小伙伴们排队 / 围圈欢呼
+                startMusicCheer(msg.mode);
+                return;
+              }
               if (msg.type !== 'ship_lamp' && msg.type !== 'summon_ship') shipReactToGift(msg);
               if (msg.type === 'pesticide') {
                 triggerPesticide(msg.power || 50, msg.user || '', msg.gift || '');
