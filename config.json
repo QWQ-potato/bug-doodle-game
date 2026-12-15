@@ -74,6 +74,10 @@
     "pesticide_free_chance": 0.02,
     "pesticide_base_chance": 0.05,
     "pesticide_chance_per_yuan": 0.02,
-    "pesticide_max_chance": 0.5
+    "pesticide_max_chance": 0.5,
+    "music_cheer": true,
+    "music_cheer_chance": 0.5,
+    "music_cheer_cooldown_sec": 180,
+    "music_cheer_formation": "random"
   }
 }
