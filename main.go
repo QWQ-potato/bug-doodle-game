@@ -1512,12 +1512,12 @@ func pesticidePower(g *message.Gift, num int) int {
 func randomGiftOutcome(rules *Rules, g *message.Gift, num int, base int, role string) []GameEvent {
 	if rand.Float64() < pesticideChance(rules, g) {
 		power := pesticidePower(g, num)
-		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🧴 触发杀虫剂！消灭场上 %d%% 的虫子", g.Uname, g.Uid, role, g.GiftName, num, power)
+		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🧴 触发泡泡喷雾！送走场上 %d%% 的小伙伴", g.Uname, g.Uid, role, g.GiftName, num, power)
 		return []GameEvent{{Type: "pesticide", Power: power, Count: num, User: g.Uname, UID: g.Uid, Gift: g.GiftName}}
 	}
 	// 只有人气票（fixed_bug_gifts）才掉虫子；其他礼物不召唤虫子，只推一个 gift 事件让船主人的战舰照常开炮
 	_ = base
-	log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d (单价 %d %s) -> 不掉虫子（只有人气票掉虫子）", g.Uname, g.Uid, role, g.GiftName, num, g.Price, g.CoinType)
+	log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d (单价 %d %s) -> 不召唤角色（只有人气票召唤小伙伴）", g.Uname, g.Uid, role, g.GiftName, num, g.Price, g.CoinType)
 	return []GameEvent{{Type: "gift", Count: num, User: g.Uname, UID: g.Uid, Gift: g.GiftName}}
 }
 
@@ -1559,7 +1559,7 @@ func classifyGift(rules *Rules, g *message.Gift) []GameEvent {
 	case containsGift(rules.CaptainLampGifts, g.GiftName):
 		if guardLevel == 1 || guardLevel == 2 {
 			ev := admiralEvent(rules, g.Uid, g.Uname, proxyAvatarURL(g.Face), g.GiftName, num, num)
-			log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 👑 提督至尊舰船(%s，当天常驻)开火 %d 次，自动杀虫还剩 %d 秒", g.Uname, g.Uid, role, g.GiftName, num, ev.ShipClass, num, ev.AutoFireSec)
+			log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 👑 提督至尊舰船(%s，当天常驻)开火 %d 次，自动开火还剩 %d 秒", g.Uname, g.Uid, role, g.GiftName, num, ev.ShipClass, num, ev.AutoFireSec)
 			return []GameEvent{ev}
 		}
 		if guardLevel > 0 {
@@ -1570,12 +1570,12 @@ func classifyGift(rules *Rules, g *message.Gift) []GameEvent {
 				DurationSec: rules.ShipDurationSec, UltHits: rules.ShipUltHits,
 			}}
 		}
-		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🩴 触发单个杀灭 %d 只虫子", g.Uname, g.Uid, role, g.GiftName, num, num)
+		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🐾 弹弹拍命中 %d 只小伙伴", g.Uname, g.Uid, role, g.GiftName, num, num)
 		return []GameEvent{{Type: "kill_single", Count: num, User: g.Uname, UID: g.Uid, Gift: g.GiftName}}
 
 	// 3. 单个杀灭类礼物
 	case containsGift(rules.SingleKillGifts, g.GiftName):
-		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🩴 触发单个杀灭 %d 只虫子", g.Uname, g.Uid, role, g.GiftName, num, num)
+		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🐾 弹弹拍命中 %d 只小伙伴", g.Uname, g.Uid, role, g.GiftName, num, num)
 		return []GameEvent{{Type: "kill_single", Count: num, User: g.Uname, UID: g.Uid, Gift: g.GiftName}}
 
 	// 上舰礼物交给 GUARD_BUY 处理
@@ -1589,7 +1589,7 @@ func classifyGift(rules *Rules, g *message.Gift) []GameEvent {
 		if count > maxBugsPerEvent {
 			count = maxBugsPerEvent
 		}
-		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🐛 触发召唤 %d 只虫子", g.Uname, g.Uid, role, g.GiftName, num, count)
+		log.Printf("[B站礼物] %s(UID:%d, %s) 送出「%s」x%d -> 🐾 触发召唤 %d 只小伙伴", g.Uname, g.Uid, role, g.GiftName, num, count)
 		return []GameEvent{{Type: "summon_bug", Count: count, User: g.Uname, UID: g.Uid, Gift: g.GiftName}}
 
 	// 4b. 其他召唤类礼物：不掉虫子，只有概率变杀虫剂
@@ -1739,7 +1739,7 @@ func main() {
 	noUpdate := flag.Bool("no-update", false, "启动时不检查 GitHub 新版本")
 	flag.Parse()
 
-	log.Printf("🐛 涂鸦虫虫大作战 版本 %s", Version)
+	log.Printf("🐾 涂鸦萌宠大作战 版本 %s", Version)
 	cleanupOldExe(exePath)
 	if !*noUpdate {
 		checkAndUpdate(exePath) // 有新版会下载替换并重启，不会返回
@@ -1901,7 +1901,7 @@ func main() {
 
 	go func() {
 		log.Printf("========================================================")
-		log.Printf("🚀 涂鸦虫虫大作战 · B站直播互动服务端已启动！")
+		log.Printf("🚀 涂鸦萌宠大作战 · B站直播互动服务端已启动！")
 		log.Printf("📺 OBS 全透明无按钮画布: http://127.0.0.1%s/", cfg.ListenAddr)
 		log.Printf("🔧 本地调试预览页:       http://127.0.0.1%s/?debug=1", cfg.ListenAddr)
 		log.Printf("========================================================")

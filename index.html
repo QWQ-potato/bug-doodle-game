@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>涂鸦虫虫大作战 ✏️🐛</title>
+  <title>涂鸦萌宠大作战 ✏️🐾</title>
   <style>
     :root {
       --paper: #fdfbf2;
@@ -45,6 +45,12 @@
       z-index: 0;
       background: #121214 url('./live-bg.jpg') center center / cover no-repeat;
       pointer-events: none;
+    }
+
+    body.paper-preview .live-preview-bg {
+      background: linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+        linear-gradient(var(--grid) 1px, transparent 1px), var(--paper);
+      background-size: 28px 28px;
     }
 
     body.obs-mode .live-preview-bg,
@@ -571,6 +577,17 @@
       }
     }
 
+    @media (max-width: 780px), (max-height: 660px) {
+      .title-card, .hint-tag { display: none; }
+      .stats-group { margin: auto; gap: 5px; }
+      .sticky-stat { padding: 4px 6px; font-size: 12px; }
+      .sound-btn { width: 32px; height: 32px; font-size: 14px; }
+      .controls-dock { gap: 8px; bottom: 12px; width: calc(100% - 16px); }
+      .main-buttons { gap: 8px; }
+      .doodle-btn { padding: 6px 8px; font-size: 13px; gap: 2px; box-shadow: 2px 3px 0 var(--ink); }
+      .toast-bubble { max-width: 90%; white-space: normal; }
+    }
+
     /* OBS 直播透明叠加纯净模式 */
     body.obs-mode .controls-dock {
       display: none !important;
@@ -587,13 +604,13 @@
   <!-- 顶部 HUD -->
   <header class="hud-top">
     <div class="title-card">
-      <h1>✏️ 涂鸦虫虫大作战</h1>
-      <div class="sub">直播间礼物互动叠加层 · 送礼自动触发</div>
+      <h1>✏️ 涂鸦萌宠大作战</h1>
+      <div class="sub">八只新伙伴 · 送礼召唤</div>
     </div>
 
     <div class="stats-group">
-      <div class="sticky-stat" id="statBugs">🐛 场上: <span id="bugCount">0</span></div>
-      <div class="sticky-stat" id="statKilled">💥 消灭: <span id="killCount">0</span></div>
+      <div class="sticky-stat" id="statBugs">🐾 场上: <span id="bugCount">0</span></div>
+      <div class="sticky-stat" id="statKilled">✨ 退场: <span id="killCount">0</span></div>
       <div class="sticky-stat" id="statScore">⭐ 得分: <span id="scoreCount">0</span></div>
       <button class="sound-btn" id="bgToggle" title="切换模拟直播间背景 / 纯透明背景">🖼️</button>
       <button class="sound-btn" id="soundToggle" title="切换音效">🔊</button>
@@ -641,27 +658,27 @@
 
   <!-- 底部操作台 -->
   <footer class="controls-dock">
-    <div class="weapon-bar" role="radiogroup" aria-label="选择杀虫工具">
-      <span class="weapon-label">杀虫道具:</span>
-      <button class="weapon-chip active" data-weapon="swatter">🩴 苍蝇拍</button>
-      <button class="weapon-chip" data-weapon="spray">🧴 毒气喷雾</button>
+    <div class="weapon-bar" role="radiogroup" aria-label="选择清场工具">
+      <span class="weapon-label">清场道具</span>
+      <button class="weapon-chip active" data-weapon="swatter">🐾 弹弹拍</button>
+      <button class="weapon-chip" data-weapon="spray">🧴 泡泡喷雾</button>
       <button class="weapon-chip" data-weapon="eraser">🧽 大橡皮</button>
     </div>
 
     <div class="main-buttons">
       <button class="doodle-btn btn-summon" id="btnSummon">
-        <span>🐛</span> 召唤虫子
+        <span>🐾</span> 召唤萌宠
       </button>
-      <button class="doodle-btn btn-swarm" id="btnSwarm" title="一次召唤 8 只虫子">
-        <span>⚡</span> 虫潮 +8
+      <button class="doodle-btn btn-swarm" id="btnSwarm" title="一次召唤 8 只小伙伴">
+        <span>⚡</span> 组队 +8
       </button>
-      <button class="doodle-btn btn-ship" id="btnShip" title="召唤手绘大航海战舰乘风破浪开炮灭虫">
+      <button class="doodle-btn btn-ship" id="btnShip" title="召唤手绘大航海战舰乘风破浪开炮">
         <span>⛵</span> 召唤战舰
       </button>
       <button class="doodle-btn btn-ship" id="btnGuard" title="模拟新上舰长：守护战舰自动攻击 30 分钟">
         <span>🛡️</span> 新舰长
       </button>
-      <button class="doodle-btn btn-box" id="btnGift" title="模拟随机付费礼物：不掉虫子，有概率变成杀虫剂">
+      <button class="doodle-btn btn-box" id="btnGift" title="模拟随机付费礼物：不召唤角色，有概率变成泡泡喷雾">
         <span>🎲</span> 随机礼物
       </button>
       <button class="doodle-btn btn-admiral" id="btnAdmiral" title="模拟提督专属：召唤可变形尊贵机甲战舰">
@@ -671,11 +688,11 @@
         <span>🎁</span> 心动盲盒
       </button>
       <button class="doodle-btn btn-kill" id="btnKill">
-        <span>💥</span> 杀虫！
+        <span>💥</span> 清场！
       </button>
     </div>
 
-    <div class="hint-tag">🔧 本地调试模拟面板（OBS 叠加 ?obs=1&hud=0 自动隐藏，正式版仅礼物触发）</div>
+    <div class="hint-tag">本地试玩 · 直播时由礼物召唤，OBS 自动隐藏面板</div>
   </footer>
 
   <script>
@@ -683,13 +700,26 @@
       const canvas = document.getElementById('gameCanvas');
       const ctx = canvas.getContext('2d');
 
-      // 默认即为 OBS 全透明纯净模式（无背景、无按钮、无计分板）；仅 ?debug=1 开启本地调试面板
+      // 服务端默认保持 OBS 透明空场。双击本地 HTML 可直接试玩，?obs=1 仍可强制透明。
       const urlParams = new URLSearchParams(window.location.search);
-      const isDebugMode = urlParams.get('debug') === '1';
+      const localPreview = location.protocol === 'file:' && !location.search;
+      const isDebugMode = localPreview || urlParams.get('debug') === '1';
+      if (localPreview) document.body.classList.add('paper-preview');
       const isObsMode = !isDebugMode;
       const hideHud = !isDebugMode;
+      let hudHeight = 0, dockHeight = 0;
       if (isDebugMode) {
         document.body.classList.remove('obs-mode', 'hide-hud');
+        const dock = document.querySelector('.controls-dock');
+        const hud = document.querySelector('.hud-top');
+        const measureControls = () => {
+          hudHeight = hud.getBoundingClientRect().bottom;
+          dockHeight = window.innerHeight - dock.getBoundingClientRect().top;
+        };
+        measureControls();
+        const observer = new ResizeObserver(measureControls);
+        observer.observe(dock);
+        observer.observe(hud);
       }
 
       const elBugCount = document.getElementById('bugCount');
@@ -1038,7 +1068,7 @@
       let splats = [];        // 被拍扁后残留的涂鸦痕迹
       let particles = [];     // 涂鸦星星/烟雾/橡皮屑
       let floatTexts = [];    // 飘字 (+10, 啪!, KO!)
-      let activeEffects = []; // 苍蝇拍/喷雾/橡皮擦/海浪冲击波动画
+      let activeEffects = []; // 弹弹拍/喷雾/橡皮擦/海浪冲击波动画
       let shipVariantIndex = 0;
 
       let killCount = 0;
@@ -1083,9 +1113,9 @@
       }
 
       // ============================
-      // 虫子种类定义（20种手绘虫子 + 贴近真实的差异化速度与行为）
+      // 经典角色（保留原有的相对权重、速度和互动）
       // ============================
-      const BUG_TYPES = [
+      const CLASSIC_TYPES = [
         {
           id: 'snail',
           name: '慢吞吞蜗牛',
@@ -1230,7 +1260,7 @@
         {
           id: 'rainbow',
           name: '五色瓢虫',
-          weight: 2, // 约 1% 概率，比黄金甲虫还少见
+          weight: 2,
           radius: 19,
           speed: 1.5, // 跟小瓢虫一样稳稳地爬，壳的颜色一直在变
           points: 66,
@@ -1291,7 +1321,7 @@
         {
           id: 'ghost',
           name: '捣蛋小鬼',
-          weight: 1.5, // 约 1% 概率
+          weight: 1.5,
           radius: 22,
           speed: 1.1, // 飘来飘去，还会忽隐忽现瞬移
           points: 88,
@@ -1303,7 +1333,7 @@
         {
           id: 'monster',
           name: '小怪兽',
-          weight: 1.5, // 约 1% 概率
+          weight: 1.5,
           radius: 24,
           speed: 1.25, // 摇摇摆摆走路，时不时停下来吼一声
           points: 99,
@@ -1315,7 +1345,7 @@
         {
           id: 'dragon',
           name: '小火龙',
-          weight: 1, // 约 0.7% 概率，比小鬼/小怪兽还稀有
+          weight: 1,
           radius: 25,
           speed: 1.15, // 慢悠悠踱步，时不时停下来朝附近的虫子喷火
           points: 120,
@@ -1329,17 +1359,36 @@
       const RARE_SPAWN_TEXT = {
         ghost: '👻 一只捣蛋小鬼飘进来了！拍 2 下才能赶走它～',
         monster: '👾 稀有小怪兽出没！要拍 3 下才能打倒它！',
-        dragon: '🐉 超稀有小火龙降临！它会喷火烤虫子，拍 4 下才能打倒！'
+        dragon: '🐉 超稀有小火龙降临！它会朝伙伴喷火，拍 4 下才能打倒！'
       };
 
+      const PET_TYPES = [
+        { id: 'berryBun', name: '草莓糯兔', draw: drawBerryBun, color: '#ff7197', speed: 1.65, points: 22 },
+        { id: 'bellCat', name: '铃铛橘猫', draw: drawBellCat, color: '#ffaf49', speed: 1.35, points: 18 },
+        { id: 'sproutDrake', name: '豆芽小龙', draw: drawSproutDrake, color: '#61d9a1', speed: 1.1, points: 16 },
+        { id: 'starBat', name: '星糖小蝠', draw: drawStarBat, color: '#be96ff', speed: 2.2, points: 30 },
+        { id: 'bubbleSeal', name: '泡泡海豹', draw: drawBubbleSeal, color: '#70d6ff', speed: 1.3, points: 18 },
+        { id: 'daisyPup', name: '奶油小狗', draw: drawDaisyPup, color: '#e4a576', speed: 1.85, points: 25 },
+        { id: 'peachAxolotl', name: '桃桃六角龙', draw: drawPeachAxolotl, color: '#ff92ae', speed: 1.05, points: 15 },
+        { id: 'eggChick', name: '蛋壳啾啾', draw: drawEggChick, color: '#ffcd31', speed: 1.5, points: 20 }
+      ].map(type => ({ ...type, pet: true, radius: 23, weight: 1 }));
+      const BUG_TYPES = [...PET_TYPES, ...CLASSIC_TYPES];
+      const RARE_TYPES = CLASSIC_TYPES.filter(type => type.rare);
+      const BUG_POOL = CLASSIC_TYPES.filter(type => !type.rare);
+
+      // 先选组再按权重抽角色，增减种类不会改变组的总概率。
+      const PET_CHANCE = 0.95;
+      const RARE_CHANCE = 0.02;
       function pickBugType() {
-        const total = BUG_TYPES.reduce((s, b) => s + b.weight, 0);
-        let r = Math.random() * total;
-        for (const t of BUG_TYPES) {
-          r -= t.weight;
-          if (r <= 0) return t;
+        const roll = Math.random();
+        const pool = roll < PET_CHANCE ? PET_TYPES
+          : roll < PET_CHANCE + RARE_CHANCE ? RARE_TYPES : BUG_POOL;
+        let r = Math.random() * pool.reduce((sum, type) => sum + type.weight, 0);
+        for (const type of pool) {
+          r -= type.weight;
+          if (r < 0) return type;
         }
-        return BUG_TYPES[0];
+        return pool[pool.length - 1];
       }
 
       function safeSpawnPos() {
@@ -1381,7 +1430,7 @@
           bubble: Math.random() < 0.25 ? ['!', '?', '♪', '饿'][Math.floor(Math.random() * 4)] : null,
           bubbleTimer: 90 + Math.random() * 120,
           dizzy: 0,
-          stack: 1,        // 合体虫：这只虫子身上叠了几只（画布满 MAX_BUGS 后新虫子合体进来）
+          stack: 1,        // 超过 MAX_BUGS 后，新伙伴会加入已有的合体小队
           mergeFlash: 0,
           hp: type.hp || 1,
           hurtFlash: 0,
@@ -1416,7 +1465,7 @@
             size: 5 + Math.random() * 6,
             life: 1,
             decay: 0.04 + Math.random() * 0.02,
-            color: '#2b2a29'
+            color: type.pet ? type.color : '#2b2a29'
           });
         }
 
@@ -1477,7 +1526,7 @@
           updateHUD();
         }
         if (!opts.silent && merged > 0) {
-          showToast(`🐛 虫子太多啦！${merged} 只虫子合体成了大虫，场上一共 ${totalBugCount()} 只！`);
+          showToast(`🐾 伙伴太多啦！${merged} 只加入合体小队，场上一共 ${totalBugCount()} 只！`);
         }
         return { added, merged };
       }
@@ -1521,7 +1570,7 @@
         }
 
         // 残留涂鸦印记
-        if (method !== 'eraser') {
+        if (!bug.type.pet && method !== 'eraser') {
           splats.push({
             x: bug.x,
             y: bug.y,
@@ -1543,7 +1592,7 @@
           const a = Math.random() * Math.PI * 2;
           const spd = 2 + Math.random() * (method === 'cannon' ? 6 : 4.5);
           particles.push({
-            kind: method === 'eraser' ? 'crumb' : (i % 3 === 0 ? 'star' : 'scribble'),
+            kind: bug.type.pet ? (i % 2 ? 'puff' : 'star') : method === 'eraser' ? 'crumb' : (i % 3 === 0 ? 'star' : 'scribble'),
             x: bug.x,
             y: bug.y,
             vx: Math.cos(a) * spd,
@@ -1570,7 +1619,9 @@
               ? ['💣轰沉!', '🔥炮击KO!', '💥命中!']
               : ['啪!', '拍扁!', 'KO!'];
         const label = stackN > 1
-          ? `💥 合体虫 ×${stackN} 消灭! +${gained}`
+          ? `✨ 合体小队 ×${stackN} +${gained}`
+          : bug.type.pet
+          ? `✨ ${bug.type.name} +${gained}`
           : bug.type.id === 'golden'
           ? `✨+${gained}!`
           : bug.type.id === 'rainbow'
@@ -1588,7 +1639,7 @@
           y: bug.y - 10,
           vy: -1.6,
           text: label,
-          color: bug.type.id === 'golden'
+          color: bug.type.pet ? '#b44578' : bug.type.id === 'golden'
             ? '#e67700'
             : bug.type.id === 'rainbow'
             ? '#ae3ec9'
@@ -1675,7 +1726,7 @@
       const FLYERS = new Set(['butterfly', 'bee', 'mosquito', 'dragonfly', 'ghost', 'firefly', 'moth']);
 
       function bodyR(b) {
-        return b.type.radius * 1.3 * stackSizeMult(b);
+        return b.type.radius * (b.type.pet ? 1.95 : 1.3) * stackSizeMult(b);
       }
       function distTo(a, b) {
         return Math.hypot(b.x - a.x, b.y - a.y);
@@ -2065,7 +2116,10 @@
             if (d < nd) { nd = d; near = o; }
             if (o.type.id === id && !o.ia && o.socialCd <= 0 && d < md) { md = d; mate = o; }
           }
-          // 看到同类：互相凑过去打招呼 → 结伴走（蜗牛太慢就算了）
+          // 同类优先打招呼、结伴走。萌宠也会和身边不同品种的伙伴交朋友。
+          if (!mate && b.type.pet && near?.type.pet && !near.ia && near.socialCd <= 0 && nd < 135) {
+            mate = near;
+          }
           if (mate && id !== 'snail' && Math.random() < 0.5) {
             const lead = Math.random() < 0.5;
             startIA(b, 'greet', mate, 55, { lead, approach: 150 });
@@ -2099,7 +2153,7 @@
             sayBubble(b, '?', 50);
             b.socialCd = 200;
             active++;
-          } else if (near.type.id !== id && r < 0.45 && !FLYERS.has(id) && !FLYERS.has(near.type.id)) {
+          } else if (!(b.type.pet && near.type.pet) && near.type.id !== id && r < 0.45 && !FLYERS.has(id) && !FLYERS.has(near.type.id)) {
             // 两只地上爬的异类撞个正着：吵一架
             startIA(b, 'argue', near, 60, { lead: true });
             startIA(near, 'argue', b, 60, { lead: false });
@@ -2227,7 +2281,7 @@
       // ============================
       function triggerMassKill() {
         if (bugs.length === 0) {
-          showToast('画纸很干净呀，先点「召唤虫子」吧！🐛');
+          showToast('画纸很干净呀，先点「召唤萌宠」吧！🐾');
           return;
         }
 
@@ -2235,7 +2289,7 @@
           // 苍蝇拍：依次快速连拍场上所有虫子
           const targets = [...bugs];
           screenShake = 10;
-          showToast(`🩴 苍蝇拍连击！消灭 ${targets.length} 只虫子！`);
+          showToast(`🐾 弹弹拍连击！送走 ${targets.length} 只小伙伴！`);
           targets.forEach((bug, i) => {
             const delay = Math.min(i * 45, 550);
             setTimeout(() => {
@@ -2252,10 +2306,10 @@
             }, delay);
           });
         } else if (currentWeapon === 'spray') {
-          // 毒气喷雾：喷出绿色涂鸦毒气云，虫子眩晕后全部变成小星星消失
+          // 泡泡喷雾：眩晕后变成小星星消失
           playSpraySound();
           const targets = [...bugs];
-          showToast(`🧴 滋滋滋——涂鸦喷雾消灭 ${targets.length} 只虫子！`);
+          showToast(`🧴 滋滋滋——涂鸦喷雾送走 ${targets.length} 只小伙伴！`);
           for (let i = 0; i < 24; i++) {
             activeEffects.push({
               kind: 'gas',
@@ -2279,7 +2333,7 @@
           // 大橡皮擦：一块巨型手绘橡皮从左到右横扫清屏，连涂鸦污渍也一并擦干净！
           playEraserSound();
           const total = bugs.length;
-          showToast(`🧽 大橡皮出动！擦掉 ${total} 只虫子和涂鸦痕迹！`);
+          showToast(`🧽 大橡皮出动！擦掉 ${total} 只小伙伴和涂鸦痕迹！`);
           activeEffects.push({
             kind: 'eraserSweep',
             x: -120,
@@ -2404,7 +2458,7 @@
       function drawStackLabel(bug) {
         if ((bug.stack || 1) <= 1) return;
         const text = `×${bug.stack}`;
-        const y = bug.y - 30 * stackSizeMult(bug) - 10;
+        const y = Math.max(15, bug.y - (bug.type.pet ? 57 : 30) * stackSizeMult(bug) - 10);
         const pulse = 1 + (bug.mergeFlash || 0) * 0.35;
         ctx.save();
         ctx.translate(bug.x, y);
@@ -2430,6 +2484,271 @@
       function rainbowColor(bug, offset, sat = 85, light = 62) {
         const hue = (frameCount * 2.2 + (bug.wigglePhase0 || 0) * 57 + offset) % 360;
         return `hsl(${hue.toFixed(0)}, ${sat}%, ${light}%)`;
+      }
+
+      // 萌宠涂鸦：复用静态轮廓，耳朵、尾巴、翅膀等以关节为中心单独摆动。
+      const PET_INK = '#452d3a';
+      const petPaths = new Map();
+      function petPath(d, fill, line = 1.85, ink = PET_INK) {
+        if (!petPaths.has(d)) petPaths.set(d, new Path2D(d));
+        const path = petPaths.get(d);
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill(path);
+        }
+        if (line) {
+          ctx.lineWidth = line;
+          ctx.strokeStyle = ink;
+          ctx.stroke(path);
+        }
+      }
+
+      function petOval(x, y, rx, ry, fill, line = 0, tilt = 0) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (line) {
+          ctx.lineWidth = line;
+          ctx.strokeStyle = PET_INK;
+          ctx.stroke();
+        }
+      }
+
+      function petPart(x, y, angle, mirror, draw) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(mirror, 1);
+        ctx.rotate(angle);
+        draw();
+        ctx.restore();
+      }
+
+      function petStar(x, y, angle) {
+        petPart(x, y, angle, 1, () => {
+          petPath('M0 -5 L1.7 -2 5 -1.5 2.6 1 3.2 4.4 0 2.9 -3.2 4.4 -2.6 1 -5 -1.5 -1.7 -2Z', '#ffe45b', 1.35);
+          petOval(-1.2, -0.6, 0.9, 0.7, '#fff');
+        });
+      }
+
+      function petFace(m, y, gap, mouth, blush = '#ff92a0') {
+        ctx.save();
+        ctx.translate(m.look, y);
+        for (const side of [-1, 1]) {
+          const x = side * gap;
+          petOval(x + side * 2.2, 3.1, 3.1, 1.7, blush);
+          petOval(x + side * 2.8, 2.7, 0.55, 0.7, '#fff8');
+          if (m.scared) {
+            petPart(x, 0, 0, side, () => petPath('M2 -2 L-2 0 2 2', null, 1.55));
+          } else if (m.blink || m.happy) {
+            petPart(x, 0, 0, side, () => petPath('M-2 0 Q0 -3.6 2 0', null, 1.65));
+          } else {
+            petOval(x, 0, 2.35, 2.95, PET_INK);
+            petOval(x - 0.7, -1.2, 0.95, 0.95, '#fff');
+            petOval(x + 0.82, 1.2, 0.5, 0.5, '#ffdfc2');
+          }
+        }
+        if (mouth === 'beak') {
+          petPath('M-3 1 Q0 -1.6 3 1 Q2 4.8 0 4.6 Q-2 4.8 -3 1Z', '#ff944b', 1.35);
+        } else if (m.scared) {
+          petOval(0, 2.2, 1.6, 1.9, '#ff7586', 1.25);
+        } else if (mouth === 'smile' || mouth === 'fang') {
+          petPath('M-3 1 Q0 2.2 3 1 C2.9 6.5 -2.8 6.5 -3 1Z', '#fa7187', 1.35);
+          if (mouth === 'fang') petPath('M0 1.6 L1 3.5 2.3 1.3Z', '#fff', 0.6);
+        } else {
+          if (mouth === 'pup') {
+            petPath('M-2 2.6 C-2 7.5 2 7.5 2 2.6Z', '#ff8093', 1.15);
+            petOval(0, 0.6, 1.85, 1.3, PET_INK);
+          }
+          petPath('M-3.6 1.8 Q-2.2 4.6 0 1.6 Q2.2 4.6 3.6 1.8', null, 1.4);
+        }
+        ctx.restore();
+      }
+
+      // 草莓糯兔：长耳朵落地时弹一下，怀里抱着小草莓。
+      function drawBerryBun(m) {
+        for (const s of [-1, 1]) {
+          petPart(7 * s, -9, 0.23 + m.swing * s * 0.18, s, () => {
+            petOval(0, -7, 4.9, 10.3, '#fff7ed', 1.9);
+            petOval(0, -7, 2.45, 7.3, '#ff9fb7');
+          });
+          petOval(s * 7, 16 + s * m.step, 5.1, 3.1, '#fff6ee', 1.8, -s * 0.25);
+        }
+        petPath('M-12 6 C-17 23 17 23 12 6Z', '#ffd9d5');
+        petPath('M-16 0 C-15 -10 -9 -13 0 -13 S15 -10 16 0 C23 16 -23 16 -16 0Z', '#fff7ef');
+        petPath('M-15 4 Q-10 10 0 8 Q12 10 15 4 C13 13 -13 13 -15 4Z', '#ffdfdc', 0);
+        petFace(m, 0, 7.6, 'bun');
+        petPath('M0 10 C-10 5 -10 15 0 19 C10 15 10 5 0 10Z', '#ff567e', 1.45);
+        petPath('M0 8 Q-7 6 -4 10 L-2 10 0 12 2 10 Q9 10 4 7Z', '#8bd76e', 1.1);
+        for (const x of [-3, 0, 3]) petOval(x, x ? 13 : 15.7, 0.6, 0.85, '#fff0af');
+        for (const s of [-1, 1]) petOval(s * 8, 12, 3.2, 2.5, '#fff7ee', 1.45, -0.45 * s);
+      }
+
+      // 铃铛橘猫：条纹尾巴独立摇摆。
+      function drawBellCat(m) {
+        petPart(-9, 11, -0.12 + 0.28 * m.swing, 1, () => {
+          petPath('M0 4 Q-16 4 -15 -10 C-15 -16 -8 -16 -8 -10 Q-10 -3 0 -3Z', '#ffa341');
+          petPath('M-14 -9 L-9 -9 M-13 -4 L-9 -6', null, 2.3, '#e47534');
+        });
+        petPath('M-10 5 C-21 22 21 22 10 5Z', '#ffb64f');
+        petOval(0, 13, 7.5, 4.7, '#fff6dc');
+        for (const s of [-1, 1]) petOval(s * 6, 16 + m.step * s, 4.3, 3.2, '#fff8e6', 1.65);
+        petPath('M-11 7 Q0 9 11 7 L10 11 Q0 14 -10 11Z', '#ff5965', 1.5);
+        petOval(0, 12.5, 3.5, 3.5, '#ffdf46', 1.4);
+        petPath('M-1.6 13 H1.6 M0 13 V15', null, 1.2);
+        petPath('M-16 -6 Q-18 -23 -13 -19 L-6 -14 Q0 -15 6 -14 L14 -19 Q18 -22 16 -6 C25 15 -25 15 -16 -6Z', '#ffb54d');
+        petPath('M-15 -10 L-15 -16 -10 -12 M15 -10 L15 -16 10 -12', '#ff847c', 0);
+        petPath('M-16 0 Q-9 3 -4 -2 Q0 -7 4 -2 Q9 3 16 0 C15 11 -15 11 -16 0Z', '#fff7df', 0);
+        petPath('M0 -13 V-9 M-5 -12 L-4 -10 M5 -12 L4 -10', null, 2.3, '#d76a32');
+        petFace(m, -2.5, 7.6, 'cat');
+        for (const s of [-1, 1]) petPart(s * 14, 1, 0, s, () => petPath('M0 -1 L6 -2 M0 1 L5 3', null, 1.25));
+      }
+
+      // 豆芽小龙：跑步时头顶的嫩芽跟着晃。
+      function drawSproutDrake(m) {
+        const mint = '#72e1ae';
+        petPart(-9, 10, m.swing * 0.18, 1, () => {
+          petPath('M-11 -2 Q-9 -14 -5 -6 Q0 -16 2 0Z', '#ffcf47', 1.5);
+          petPath('M0 6 Q-13 7 -16 -5 Q-16 -9 -12 -5 Q-8 -1 0 -4Z', mint);
+        });
+        for (const s of [-1, 1]) {
+          petOval(s * 8, 16 + m.step * s, 4.6, 3.1, mint, 1.8);
+          petOval(11 * s, -12, 4.2, 5.6, '#ffdf64', 1.8, s * 0.5);
+        }
+        petPart(0, -12, m.swing * 0.23, 1, () => {
+          petPath('M0 0 V-6', null);
+          petPath('M0 -5 Q-8 -3 -9 -10 Q-2 -12 0 -5 Q1 -13 9 -12 Q10 -5 0 -5Z', '#aee955', 1.55);
+        });
+        petPath('M-15 0 C-16 -19 16 -19 15 0 C21 26 -20 25 -15 0Z', mint);
+        petPath('M-14 8 Q0 17 14 8 C12 19 -12 19 -14 8', '#3cb899', 0);
+        petOval(0, 11.3, 9, 5.2, '#fff2b9');
+        petPath('M-5 11 H5 M-3 14 H3', null, 1.1, '#f2ce89');
+        for (const s of [-1, 1]) {
+          petOval(s * 11, 9 - s * m.step, 3.1, 4.3, mint, 1.5, s * 0.6);
+          petOval(s * 3.6, -8, 1.5, 1.4, '#35bb91');
+        }
+        petFace(m, -1.6, 7, 'fang');
+      }
+
+      // 星糖小蝠：小翅膀上下扇动。
+      function drawStarBat(m) {
+        for (const s of [-1, 1]) {
+          petPart(11 * s, 6, -0.35 + m.flap * 0.55, s, () => {
+            petPath('M0 -3 Q7 -13 15 -9 Q10 -6 14 -2 Q9 -3 9 3 Q4 0 2 5 L0 5Z', '#9571e6');
+            petPath('M2 0 Q5 -4 9 -5', null, 1.2);
+          });
+          petOval(s * 5.5, 16, 3.6, 2.9, '#896cd1', 1.6, -s * 0.25);
+        }
+        petPath('M-14 -5 Q-21 -22 -12 -18 L-5 -12 Q0 -13 5 -12 L12 -18 Q21 -22 14 -5 C23 24 -23 24 -14 -5Z', '#bf9aff');
+        petPath('M-14 -9 L-15 -15 -9 -11 M14 -9 L15 -15 9 -11', '#ff9cdd', 0);
+        petPath('M-14 4 C-12 17 12 17 14 4 C13 20 -13 20 -14 4', '#8864d5', 0);
+        petOval(0, 10, 8, 4.85, '#efdcff');
+        petFace(m, -0.5, 6.7, 'fang', '#ff83c1');
+        petStar(-7.6, -10.7, -0.28);
+        for (const s of [-1, 1]) petOval(s * 8.4, 9, 2.4, 3.6, '#ba92fa', 1.45, s * 0.8);
+      }
+
+      // 泡泡海豹：小尾鳍拍水，鼻尖吹出的泡泡慢慢飘走。
+      function drawBubbleSeal(m) {
+        const blue = '#9de3ff';
+        petPart(-12, 9, m.swing * 0.24, 1, () => {
+          petPath('M1 5 C-5 5 -16 6 -13 0 Q-12 -2 -9 -1 C-14 -10 -4 -12 -4 -5 Q-4 -2 1 -2Z', blue);
+        });
+        petPath('M-17 3 C-15 -18 13 -19 16 -1 Q25 18 -4 16 Q-20 16 -17 3Z', blue);
+        petPath('M-15 7 Q-14 2 -6 2 Q0 -4 7 2 Q14 1 16 6 Q15 15 -1 15 Q-13 15 -15 7', '#fffefa', 0);
+        for (const s of [-1, 1]) {
+          petOval(s * 10, 13 - m.step * s, 3.5, 5.5, blue, 1.65, -0.95 * s);
+          petPart(s * 12, 4, 0, s, () => petPath('M1 -1 L7 -2 M1 1 L6 3', null, 1.15));
+        }
+        petFace(m, 0, 7.3, 'seal');
+        petOval(m.look, 0.7, 1.85, 1.15, PET_INK);
+        petOval(-6, -8, 2.8, 1.35, '#fff', 0, -0.4);
+        const t = m.cycle;
+        ctx.save();
+        ctx.globalAlpha *= Math.min(1, (1 - t) * 5);
+        const bx = 10 + t * 6, by = -12 - t * 12;
+        petOval(bx, by, 3.2 + t, 3.2 + t, '#baf4ffcc', 1.3);
+        petOval(bx - 1, by - 1, 1, 1, '#fff');
+        petOval(bx + 5, by + 5, 1.6, 1.6, '#e5faff', 1);
+        ctx.restore();
+      }
+
+      // 奶油小狗：垂耳跟着步子一颠一颠，头上戴小雏菊。
+      function drawDaisyPup(m) {
+        const cream = '#fff1cb';
+        petPath('M-10 5 C-20 23 20 23 10 5Z', cream);
+        for (const s of [-1, 1]) petOval(s * 6.8, 16 + m.step * s, 4.1, 3.25, cream, 1.65);
+        petPath('M-10 7 L-8 12 0 16 9 11 10 7Z', '#55d5c5', 1.5);
+        petPath('M-15 -1 Q-15 -15 0 -14 Q15 -15 15 -1 C21 14 -21 14 -15 -1Z', cream);
+        for (const s of [-1, 1]) {
+          petPart(s * 11.8, -10, -0.3 - m.swing * 0.16, s, () => {
+            petPath('M0 -2 C8 -4 13 17 3 17 C-4 17 -3 2 0 -2Z', '#c5855e');
+            petPath('M2 13 Q5 14 6 10', null, 1.5, '#99583e');
+          });
+        }
+        petOval(0, 2, 6.2, 4.4, '#fffef7');
+        petFace(m, -2.1, 6.6, 'pup');
+        petPart(9.5, -11.5, m.swing * 0.14, 1, () => {
+          petPath('M-2 -3 C-2 -8 4 -7 3 -3 C8 -3 7 3 3 2 C5 7 -2 8 -2 4 C-7 6 -8 0 -4 0 C-8 -3 -4 -6 -2 -3Z', '#fff', 1.3);
+          petOval(0, 0, 2.3, 2.3, '#ffd33d', 1.1);
+        });
+      }
+
+      // 桃桃六角龙：扇形外鳃像花瓣一样轻轻开合。
+      function drawPeachAxolotl(m) {
+        for (const s of [-1, 1]) {
+          petPart(s * 12, -2, m.swing * 0.14, s, () => {
+            petPath('M0 -6 C2 -19 14 -16 8 -6 C17 -10 17 2 9 1 C16 8 6 13 1 5Z', '#ff698d');
+            petPath('M2 -4 L6 -9 M4 -1 L10 -3 M4 2 L8 5', null, 1.6, '#ffbfbe');
+          });
+          petOval(s * 7, 15 + m.step * s, 4, 3.1, '#ffacc4', 1.65, s * 0.24);
+        }
+        petOval(0, 9, 11.5, 8, '#ffb4cc', 1.8);
+        petOval(0, 12, 6, 4, '#fff5e9');
+        petPath('M-17 -1 C-17 -19 16 -19 17 -1 C20 14 -19 14 -17 -1Z', '#ffcede');
+        petPath('M-15 2 Q-10 9 0 6 Q11 9 15 2 C11 11 -12 11 -15 2', '#ffadc9', 0);
+        petFace(m, -2.1, 8, 'smile', '#ff779a');
+        petPath('M0 -6 C-7 -10 -2 -12 0 -10 C3 -13 6 -9 0 -6', '#ff779a', 0);
+        for (const s of [-1, 1]) petOval(s * 7.2, 10.5, 2.6, 3.9, '#ffcede', 1.4, -s * 0.98);
+      }
+
+      // 蛋壳啾啾：顶着一小撮呆毛，扇着翅膀摇摇晃晃地跑。
+      function drawEggChick(m) {
+        for (const s of [-1, 1]) {
+          petOval(s * 6.5, 16 + m.step * s, 4, 2.5, '#ffa540', 1.65);
+          petOval(s * 14, 5, 6.7, 3.5, '#ffbf39', 1.75, s * (0.2 + 0.56 * m.flap));
+        }
+        petPath('M-15 2 Q-16 -12 -3 -13 Q-10 -22 -3 -20 Q0 -19 0 -15 Q6 -22 8 -17 Q9 -15 4 -13 Q16 -12 15 2 C17 20 -17 20 -15 2Z', '#ffdc48');
+        petOval(-6, -8, 2.3, 1.2, '#fff8bd', 0, -0.46);
+        petFace(m, -2.8, 7, 'beak', '#ff996e');
+        petPath('M-15 5 L-9 8 -5 4 0 8 6 4 10 8 15 5 C16 22 -16 22 -15 5Z', '#fffdf2', 1.65);
+        petPath('M-13 10 Q0 18 13 10 Q10 16 0 16 Q-10 16 -13 10', '#ecdacc', 0);
+        petOval(-6, 10.7, 1.45, 1.45, '#ffb788');
+        petOval(3, 11.5, 1.15, 1.15, '#ffb788');
+      }
+
+      function drawPet(bug) {
+        const id = bug.type.id;
+        const time = frameCount + bug.wigglePhase0 * 50;
+        const resting = bug.state === 'rest' && !bug.ia;
+        const stride = Math.min(1, Math.hypot(bug.vx, bug.vy) / bug.type.speed);
+        const walk = Math.sin(bug.wigglePhase * 0.54) * stride;
+        const swing = Math.sin(time * 0.105);
+        const bob = id === 'starBat' ? 3 * Math.sin(time * 0.085)
+          : id === 'berryBun' ? Math.max(0, walk) * 5
+          : id === 'bubbleSeal' ? swing * 1.6 : Math.abs(walk) * 1.5;
+        const stretch = 0.025 * swing + 0.012 * bob;
+        const scared = bug.dizzy > 0 || ['flee', 'burnt', 'knock'].includes(bug.ia?.kind);
+        ctx.save();
+        ctx.translate(0, -bob);
+        ctx.rotate(walk * (id === 'eggChick' ? 0.16 : 0.075) + (scared ? swing * 0.2 : 0));
+        ctx.scale(1 - stretch, 1 + stretch);
+        bug.type.draw({
+          swing, step: walk * 1.4, flap: Math.sin(time * 0.26), cycle: (time % 85) / 85,
+          look: Math.cos(bug.angle) * 1.15, blink: time % 175 < 8, scared,
+          happy: resting || (bug.ia?.kind === 'greet' && bug.ia.t < 53)
+        });
+        ctx.restore();
       }
 
       function drawBug(bug) {
@@ -2486,7 +2805,9 @@
         // 顶部小情绪气泡
         if (bug.bubble && bug.scale > 0.8 && !(bug.type.id === 'chameleon' && bug.camoAlpha < 0.5)) {
           ctx.save();
-          ctx.translate(24, -46 + Math.sin(frameCount * 0.1) * 2);
+          const offset = bug.type.pet ? 36 * stackSizeMult(bug) : 24;
+          ctx.translate(bug.x > width - offset - 14 ? -offset : offset,
+            Math.max(15 - bug.y, -46 + Math.sin(frameCount * 0.1) * 2));
           ctx.fillStyle = '#fff';
           ctx.strokeStyle = '#2b2a29';
           ctx.lineWidth = 2;
@@ -2508,7 +2829,7 @@
         const hopBoost = 1 + (bug.hopAir || 0) * 0.42;
         const BUG_SIZE_MULT = 2 * stackSizeMult(bug);
         ctx.scale(bug.scale * hopBoost * BUG_SIZE_MULT, bug.scale * hopBoost * BUG_SIZE_MULT);
-        ctx.rotate(bug.angle + (bug.dizzy > 0 ? Math.sin(frameCount * 0.5) * 0.4 : 0));
+        if (!bug.type.pet) ctx.rotate(bug.angle + (bug.dizzy > 0 ? Math.sin(frameCount * 0.5) * 0.4 : 0));
 
         ctx.strokeStyle = '#2b2a29';
         ctx.lineWidth = 2.4;
@@ -2517,7 +2838,9 @@
 
         const id = bug.type.id;
 
-        if (id === 'ladybug' || id === 'golden' || id === 'rainbow') {
+        if (bug.type.pet) {
+          drawPet(bug);
+        } else if (id === 'ladybug' || id === 'golden' || id === 'rainbow') {
           // 六条手绘小腿
           for (let side of [-1, 1]) {
             for (let i = -1; i <= 1; i++) {
@@ -3834,35 +4157,14 @@
             const s = 0.85 + (1 - ef.life) * 0.25;
             ctx.scale(s, s);
 
-            // 手绘苍蝇拍
-            ctx.strokeStyle = '#2b2a29';
-            ctx.lineWidth = 3;
-            // 拍柄
-            ctx.fillStyle = '#ff922b';
-            ctx.beginPath();
-            ctx.roundRect(-5, 22, 10, 62, 5);
-            ctx.fill();
-            ctx.stroke();
-
-            // 拍面
-            ctx.fillStyle = 'rgba(255, 107, 107, 0.85)';
-            ctx.beginPath();
-            ctx.roundRect(-28, -28, 56, 52, 12);
-            ctx.fill();
-            ctx.stroke();
-
-            // 网格线
-            ctx.lineWidth = 1.6;
-            for (let gx = -18; gx <= 18; gx += 9) {
-              ctx.beginPath();
-              ctx.moveTo(gx, -24); ctx.lineTo(gx, 20);
-              ctx.stroke();
+            // 猫爪弹弹拍
+            ctx.lineJoin = 'round';
+            petPath('M-6 17 H6 V68 Q0 79 -6 68Z', '#f8c17b', 3);
+            petPath('M-26 -4 C-39 -24 -22 -35 -13 -24 C-11 -42 11 -42 13 -24 C22 -35 39 -24 26 -4 C40 35 -40 35 -26 -4Z', '#fff3df', 3);
+            for (let toe = -1; toe <= 1; toe++) {
+              petOval(toe * 17, toe ? -14 : -23, 5.8, 7.6, '#ff94ac', 0, toe * 0.4);
             }
-            for (let gy = -18; gy <= 14; gy += 8) {
-              ctx.beginPath();
-              ctx.moveTo(-24, gy); ctx.lineTo(24, gy);
-              ctx.stroke();
-            }
+            petPath('M-14 8 Q-17 3 -9 -3 Q0 -17 9 -3 Q23 12 9 13 Q0 10 -9 13 Q-13 13 -14 8', '#ff94ac', 0);
 
             // 冲击放射线
             if (ef.life > 0.55) {
@@ -3884,13 +4186,15 @@
           } else if (ef.kind === 'gas') {
             ctx.save();
             ctx.globalAlpha = ef.life * 0.55;
-            ctx.fillStyle = '#b2f2bb';
-            ctx.strokeStyle = '#2b8a3e';
+            ctx.fillStyle = '#b8efff88';
+            ctx.strokeStyle = '#75c5ef';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(ef.x, ef.y, ef.r * (1.2 - ef.life * 0.3), 0, Math.PI * 2);
+            const radius = ef.r * (1.2 - ef.life * 0.3);
+            ctx.arc(ef.x, ef.y, radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
+            petOval(ef.x - radius * 0.46, ef.y - radius * 0.56, radius * 0.23, radius * 0.09, '#fff', 0, -0.65);
             ctx.restore();
 
             ef.x += ef.vx;
@@ -4304,15 +4608,15 @@
       // B站“单个杀灭”礼物触发：精准苍蝇拍逐个拍，送几个拍几下（合体虫一下打掉一层）
       function killSingleBugs(count = 1, user = '', gift = '') {
         if (bugs.length === 0) {
-          if (user) showToast(`🩴 ${user} 送出「${gift}」，但画布上现在没有虫子啦~`);
+          if (user) showToast(`🐾 ${user} 送出「${gift}」，但画布上现在没有小伙伴啦~`);
           return;
         }
         const total = totalBugCount();
         const n = Math.min(count, total);
         if (user) {
           showToast(n < count
-            ? `🩴 ${user} 送出「${gift}」x${count}，把画布上 ${n} 只虫子全部拍扁！`
-            : `🩴 ${user} 送出「${gift}」，精准拍扁 ${n} 只虫子！`);
+            ? `🐾 ${user} 送出「${gift}」x${count}，把画布上 ${n} 只全部送回家！`
+            : `🐾 ${user} 送出「${gift}」，送走 ${n} 只小伙伴！`);
         }
         const step = n > 30 ? Math.max(15, 2500 / n) : 85;
         for (let i = 0; i < n; i++) {
@@ -4401,7 +4705,7 @@
           if (extra > 0) extra--;
         }
         if (ship.cls.isAdmiral) ship.morphShowcaseTimer = 180;
-        showToast(`💣 ${ship.ownerName || '神秘船长'} 送出「${giftName}」，场上没有虫子，炮口转向别人的战舰！(${dmg} 点伤害)`);
+        showToast(`💣 ${ship.ownerName || '神秘船长'} 送出「${giftName}」，场上没有小伙伴，炮口转向别人的战舰！(${dmg} 点伤害)`);
         return true;
       }
 
@@ -4524,7 +4828,7 @@
         ctx.strokeStyle = '#fff';
         const nowT = performance.now();
         const label = ship.mode === 'admiral' && ship.autoFireUntil > nowT
-          ? `${ship.hp}/${ship.maxHp} · 自动杀虫 ${fmtLeft(ship.autoFireUntil - nowT)}`
+          ? `${ship.hp}/${ship.maxHp} · 自动开火 ${fmtLeft(ship.autoFireUntil - nowT)}`
           : `${ship.hp}/${ship.maxHp}`;
         ctx.strokeText(label, ship.x, y + h + 2);
         ctx.fillStyle = '#2b2a29';
@@ -4580,7 +4884,7 @@
         });
         const targets = [...bugs];
         const total = totalBugCount();
-        showToast(`👑 ${ship.cls.name} 释放至尊大招，全屏清场 ${total} 只虫子！`);
+        showToast(`👑 ${ship.cls.name} 释放至尊大招，全屏清场 ${total} 只小伙伴！`);
         targets.forEach((b, i) => {
           setTimeout(() => {
             if (bugs.includes(b)) eliminateBug(b, 'cannon', i > 3);
@@ -4686,10 +4990,10 @@
               if (bugs.length > 0) {
                 triggerShipUltimate(existing);
               } else {
-                showToast(`⛵ 战舰多次收到「${giftName}」触发大招（当前无虫子）！`);
+                showToast(`⛵ 战舰多次收到「${giftName}」触发大招（当前无目标）！`);
               }
             } else if (attackCount > 0 && existing.mode === 'admiral' && existing.autoFireUntil > now) {
-              showToast(`👑 提督送出「${giftName}」x${attackCount}，至尊舰船自动杀虫还剩 ${fmtLeft(existing.autoFireUntil - now)}！`);
+              showToast(`👑 提督送出「${giftName}」x${attackCount}，至尊舰船自动开火还剩 ${fmtLeft(existing.autoFireUntil - now)}！`);
             } else if (attackCount > 0 && mode !== 'guard') {
               showToast(`⛵ 战舰收到「${giftName}」x${attackCount}，开炮攻击 ${attackCount} 次！(充能 ${existing.ultHits}/${existing.ultTargetHits})`);
             }
@@ -4855,8 +5159,8 @@
         if (opts.restore) {
           showToast(`👑 「${cls.name}」归位，今天继续守护直播间！`);
         } else if (mode === 'admiral') {
-          const autoTip = ship.autoFireUntil > now ? `，自动杀虫 ${fmtLeft(ship.autoFireUntil - now)}` : '';
-          showToast(`👑 提督至尊舰船「${cls.name}」降临！今天一直在场${autoTip}，每送 1 个灯牌自动杀虫 5 分钟！`);
+          const autoTip = ship.autoFireUntil > now ? `，自动开火 ${fmtLeft(ship.autoFireUntil - now)}` : '';
+          showToast(`👑 提督至尊舰船「${cls.name}」降临！今天一直在场${autoTip}，每送 1 个灯牌自动开火 5 分钟！`);
         } else if (mode === 'guard') {
           showToast(`🛡️ 新舰长守护战舰「${cls.name}」登场！自动守护 ${Math.round(durationSec / 60)} 分钟！`);
         } else {
@@ -4879,7 +5183,7 @@
         }
         const who = user ? `${user} 的「${gift || '礼物'}」` : '礼物';
         if (total === 0) {
-          showToast(`🧴 ${who}变成了杀虫剂！可惜现在没有虫子~`);
+          showToast(`🧴 ${who}变成了泡泡喷雾！可惜现在没有小伙伴~`);
           return;
         }
         let toKill = Math.max(1, Math.ceil(total * Math.min(100, power) / 100));
@@ -4902,8 +5206,8 @@
           }
         }
         victims.forEach((b) => { b.dizzy = 1; });
-        showToast(`🧴 ${who}变成了杀虫剂！毒倒 ${killed} 只虫子（${power}%）！`);
-        floatTexts.push({ x: width / 2, y: height * 0.35, vy: -0.9, text: `🧴 杀虫剂！-${killed}`, color: '#2f9e44', scale: 1.5, life: 1.4 });
+        showToast(`🧴 ${who}变成了泡泡喷雾！送走 ${killed} 只小伙伴（${power}%）！`);
+        floatTexts.push({ x: width / 2, y: height * 0.35, vy: -0.9, text: `🧴 泡泡喷雾！-${killed}`, color: '#2f9e44', scale: 1.5, life: 1.4 });
         setTimeout(() => {
           victims.forEach((b, i) => {
             if (bugs.includes(b)) eliminateBug(b, 'spray', i > 4);
@@ -4962,7 +5266,7 @@
             scale: 1.32,
             life: 1.45
           });
-          showToast(`🌊 ${ship.cls.name} 释放随机大招【怒海漩涡】范围卷灭虫群！`);
+          showToast(`🌊 ${ship.cls.name} 释放随机大招【怒海漩涡】卷走附近的小伙伴！`);
 
         } else if (chosen === 'tempest') {
           const radius = 205;
@@ -5010,7 +5314,7 @@
             scale: 1.32,
             life: 1.45
           });
-          showToast(`⚡ ${ship.cls.name} 释放随机大招【海神雷霆】劈灭范围虫群！`);
+          showToast(`⚡ ${ship.cls.name} 释放随机大招【海神雷霆】击中附近的小伙伴！`);
 
         } else if (chosen === 'kraken') {
           activeEffects.push({
@@ -5031,7 +5335,7 @@
             scale: 1.32,
             life: 1.45
           });
-          showToast(`🐙 ${ship.cls.name} 召唤深海海怪【克拉肯触手】横扫虫群！`);
+          showToast(`🐙 ${ship.cls.name} 召唤深海海怪【克拉肯触手】横扫全场！`);
 
         } else {
           // 💥 舷侧烈焰齐射：8 发超大范围烈焰加农炮弹地毯式轰炸
@@ -7830,8 +8134,8 @@
         // 更新并绘制虫子
         const marginLeft = 28;
         const marginRight = width - 28;
-        const marginTop = hideHud ? 30 : 86;
-        const marginBottom = isObsMode ? height - 30 : height - 150;
+        const marginTop = hudHeight + 30;
+        const marginBottom = height - dockHeight - 30;
 
         updateBugInteractions();
 
@@ -7847,7 +8151,23 @@
 
           // 按物种区分真实习性与速度节奏
           bug.behaviorTimer--;
-          if (id === 'caterpillar') {
+          if (bug.type.pet) {
+            if (id === 'starBat' || id === 'bubbleSeal') {
+              wobble = Math.sin(frameCount * 0.062 + bug.wigglePhase0) * 0.55;
+            } else if (id === 'berryBun') {
+              speedMult *= 0.5 + Math.max(0, Math.sin(bug.wigglePhase * 0.54)) * 1.6;
+            } else if (id === 'daisyPup' || id === 'bellCat') {
+              if (bug.behaviorTimer <= 0) {
+                const pup = id === 'daisyPup';
+                bug.state = bug.state === 'move' ? (pup ? 'dash' : 'rest') : 'move';
+                bug.behaviorTimer = bug.state === 'move' ? iaRand(140, 240) : iaRand(35, 65);
+                if (bug.state !== 'move' && !bug.ia) sayBubble(bug, pup ? '汪' : '♪', 45);
+              }
+              speedMult *= bug.state === 'rest' ? 0 : bug.state === 'dash' ? 1.65 : 1;
+            } else {
+              wobble = Math.sin(bug.wigglePhase * 0.54) * (id === 'eggChick' ? 0.38 : 0.15);
+            }
+          } else if (id === 'caterpillar') {
             // 毛毛虫：一伸一缩的蠕动节奏
             speedMult *= 0.32 + 0.95 * Math.abs(Math.sin(bug.wigglePhase * 0.45));
           } else if (id === 'spider') {
@@ -8083,22 +8403,27 @@
           bug.x += bug.vx;
           bug.y += bug.vy;
 
-          // 碰到边界反弹回画布内
-          if (bug.x < marginLeft) {
-            bug.x = marginLeft;
+          // 宠物保持正立，给长耳朵、翅膀和合体后的轮廓留出空间。
+          const pad = bug.type.pet ? 64 * stackSizeMult(bug) : 0;
+          const left = Math.min(width / 2, Math.max(marginLeft, pad));
+          const right = Math.max(width / 2, Math.min(marginRight, width - pad));
+          const top = Math.min(height / 2, Math.max(marginTop, hudHeight + pad));
+          const bottom = Math.max(top, Math.min(marginBottom, height - dockHeight - pad));
+          if (bug.x < left) {
+            bug.x = left;
             bug.angle = Math.PI - bug.angle;
             bug.targetAngle = bug.angle;
-          } else if (bug.x > marginRight) {
-            bug.x = marginRight;
+          } else if (bug.x > right) {
+            bug.x = right;
             bug.angle = Math.PI - bug.angle;
             bug.targetAngle = bug.angle;
           }
-          if (bug.y < marginTop) {
-            bug.y = marginTop;
+          if (bug.y < top) {
+            bug.y = top;
             bug.angle = -bug.angle;
             bug.targetAngle = bug.angle;
-          } else if (bug.y > marginBottom) {
-            bug.y = marginBottom;
+          } else if (bug.y > bottom) {
+            bug.y = bottom;
             bug.angle = -bug.angle;
             bug.targetAngle = bug.angle;
           }
@@ -8318,7 +8643,7 @@
       document.getElementById('btnGift').addEventListener('click', () => {
         // 模拟 5 元礼物：15% 概率杀虫剂（威力 60%），否则不掉虫子（只有人气票掉虫子）
         if (Math.random() < 0.15) triggerPesticide(60, '测试观众', '测试礼物');
-        else showToast('🎲 测试观众送出「测试礼物」（只有人气票才掉虫子）');
+        else showToast('🎲 测试观众送出「测试礼物」（只有人气票才召唤小伙伴）');
       });
 
       btnAdmiral.addEventListener('click', () => {
@@ -8344,7 +8669,7 @@
           mode: 'admiral',
           attackCount: 1,
           ultHits: 5,
-          autoFireSec: 60   // 调试面板里每个灯牌 60 秒自动杀虫，方便看效果
+          autoFireSec: 60   // 调试面板里每个灯牌 60 秒自动开火，方便看效果
         });
       });
 
@@ -8352,10 +8677,11 @@
         triggerMassKill();
       });
 
+      if (localPreview) btnBgToggle.title = '切换方格纸 / 透明背景';
       btnBgToggle.addEventListener('click', () => {
         const isTransparent = document.body.classList.toggle('transparent-bg');
         btnBgToggle.textContent = isTransparent ? '⬜' : '🖼️';
-        showToast(isTransparent ? '⬜ 已切换为纯透明背景' : '🖼️ 已切换为模拟直播间画面');
+        showToast(isTransparent ? '⬜ 已切换为纯透明背景' : (localPreview ? '🖼️ 已切换为方格纸' : '🖼️ 已切换为模拟直播间画面'));
         playPopSound(1);
       });
 
@@ -8552,9 +8878,9 @@
                 const res = summonBugs(total, { silent: !!msg.user });
                 if (msg.user) {
                   if (res.merged === 0) {
-                    showToast(`🐛 ${msg.user} 送出「${msg.gift || '礼物'}」，召唤了 ${total} 只虫子！`);
+                    showToast(`🐾 ${msg.user} 送出「${msg.gift || '礼物'}」，召唤了 ${total} 只小伙伴！`);
                   } else {
-                    showToast(`🐛 ${msg.user} 送出「${msg.gift || '礼物'}」，召唤 ${total} 只虫子（${res.merged} 只合体成大虫），场上共 ${totalBugCount()} 只！`);
+                    showToast(`🐾 ${msg.user} 送出「${msg.gift || '礼物'}」，召唤 ${total} 只小伙伴（${res.merged} 只加入合体小队），场上共 ${totalBugCount()} 只！`);
                   }
                 }
               } else if (msg.type === 'kill_single') {
@@ -8608,12 +8934,17 @@
 
       connectLiveWebSocket();
 
-      // 非 OBS 调试模式下，开局先召唤 3 只小虫子热场
-      if (!isObsMode) {
-        setTimeout(() => {
-          summonBugs(3);
-          showToast('欢迎来到涂鸦大航海！点按钮或连 B站直播间开玩 ⛵');
-        }, 250);
+      // 仅调试预览展示全员，直播仍由礼物触发。
+      if (isDebugMode) {
+        const columns = width < 550 && height > width ? 2 : 4;
+        const rows = Math.ceil(PET_TYPES.length / columns);
+        const space = Math.max(120, height - dockHeight - hudHeight);
+        PET_TYPES.forEach((type, i) => {
+          const x = (i % columns + 0.5) * width / columns;
+          const y = hudHeight + (Math.floor(i / columns) + 0.5) * space / rows;
+          spawnBug(x, y, type.id);
+        });
+        updateHUD();
       }
 
       requestAnimationFrame(updateAndRender);
