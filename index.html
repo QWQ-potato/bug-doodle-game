@@ -1458,29 +1458,29 @@
       };
 
       const DOODLE_TYPES = [
-        { id: 'berryBun', name: '草莓糯兔', draw: drawBerryBun, color: '#ff7197', speed: 1.65, points: 22 },
-        { id: 'bellCat', name: '铃铛橘猫', draw: drawBellCat, color: '#ffaf49', speed: 1.35, points: 18 },
-        { id: 'sproutDrake', name: '豆芽小龙', draw: drawSproutDrake, color: '#61d9a1', speed: 1.1, points: 16 },
-        { id: 'starBat', name: '星糖小蝠', draw: drawStarBat, color: '#be96ff', speed: 2.2, points: 30 },
-        { id: 'bubbleSeal', name: '泡泡海豹', draw: drawBubbleSeal, color: '#70d6ff', speed: 1.3, points: 18 },
-        { id: 'daisyPup', name: '奶油小狗', draw: drawDaisyPup, color: '#e4a576', speed: 1.85, points: 25 },
-        { id: 'peachAxolotl', name: '桃桃六角龙', draw: drawPeachAxolotl, color: '#ff92ae', speed: 1.05, points: 15 },
-        { id: 'eggChick', name: '蛋壳啾啾', draw: drawEggChick, color: '#ffcd31', speed: 1.5, points: 20 }
+        { id: 'berryBun', name: '草莓糯兔', draw: drawBerryBun, color: '#ff7197', speed: 1.96, points: 22 },
+        { id: 'bellCat', name: '铃铛橘猫', draw: drawBellCat, color: '#ffaf49', speed: 1.22, points: 18 },
+        { id: 'sproutDrake', name: '豆芽小龙', draw: drawSproutDrake, color: '#61d9a1', speed: 0.84, points: 16 },
+        { id: 'starBat', name: '星糖小蝠', draw: drawStarBat, color: '#be96ff', speed: 2.72, points: 30 },
+        { id: 'bubbleSeal', name: '泡泡海豹', draw: drawBubbleSeal, color: '#70d6ff', speed: 1.43, points: 18 },
+        { id: 'daisyPup', name: '奶油小狗', draw: drawDaisyPup, color: '#e4a576', speed: 2.14, points: 25 },
+        { id: 'peachAxolotl', name: '桃桃六角龙', draw: drawPeachAxolotl, color: '#ff92ae', speed: 0.61, points: 15 },
+        { id: 'eggChick', name: '蛋壳啾啾', draw: drawEggChick, color: '#ffcd31', speed: 1.66, points: 20 }
       ].map(type => ({ ...type, pet: true, radius: 23, weight: 1 }));
-      // 结对的两只共用移动习惯、分数和碰撞范围，切换画风不用重置游戏。
-      function pixelType(id, name, color, partner) {
-        const { speed, points, radius, weight, pet } = DOODLE_TYPES.find(t => t.id === partner);
+      // 切换画风时保留分数和碰撞范围，像素伙伴有各自的速度与步态。
+      function pixelType(id, name, color, partner, speed) {
+        const { points, radius, weight, pet } = DOODLE_TYPES.find(t => t.id === partner);
         return { id, name, color, speed, points, radius, weight, pet, partner };
       }
       const PIXEL_TYPES = [
-        pixelType('citrusFox', '蜜柑狐', '#ff963a', 'daisyPup'),
-        pixelType('lotusFrog', '荷花蛙', '#79df69', 'berryBun'),
-        pixelType('sodaWhale', '苏打鲸', '#52d6fa', 'bubbleSeal'),
-        pixelType('cloudRam', '云朵羊', '#d5c7fe', 'sproutDrake'),
-        pixelType('spellCat', '星帽猫', '#8755df', 'bellCat'),
-        pixelType('cookieHam', '饼干仓鼠', '#ffcb67', 'peachAxolotl'),
-        pixelType('wingPig', '飞天小猪', '#ffafc5', 'starBat'),
-        pixelType('berryShroom', '莓莓菇', '#fa485d', 'eggChick')
+        pixelType('citrusFox', '蜜柑狐', '#ff963a', 'daisyPup', 2.55),
+        pixelType('lotusFrog', '荷花蛙', '#79df69', 'berryBun', 1.72),
+        pixelType('sodaWhale', '苏打鲸', '#52d6fa', 'bubbleSeal', 1.05),
+        pixelType('cloudRam', '云朵羊', '#d5c7fe', 'sproutDrake', 0.54),
+        pixelType('spellCat', '星帽猫', '#8755df', 'bellCat', 1.54),
+        pixelType('cookieHam', '饼干仓鼠', '#ffcb67', 'peachAxolotl', 2.24),
+        pixelType('wingPig', '飞天小猪', '#ffafc5', 'starBat', 1.91),
+        pixelType('berryShroom', '莓莓菇', '#fa485d', 'eggChick', 0.79)
       ];
       const styleSelect = document.getElementById('petStyle');
       styleSelect.value = urlParams.get('style') === 'doodle' ? 'doodle' : 'pixel';
@@ -1554,7 +1554,7 @@
           socialCd: 60 + Math.random() * 120, // 互动冷却，刚出生先别急着社交
           burnt: 0         // 被小火龙烤过后身上的黑灰
         };
-        if (type.pet) bug.skillReady = frameCount + iaRand(95, 270);
+        if (type.pet) resetPetMotion(bug);
         if (type.rare) {
           bug.bubble = type.id === 'ghost' ? '嘿' : type.id === 'dragon' ? '呼' : '嗷';
           bug.state = 'move';
@@ -2381,6 +2381,70 @@
         if (ready && frameCount >= nextSkillAt) castPetSkill(ready);
       }
 
+      function resetPetMotion(b) {
+        b.state = 'move';
+        b.behaviorTimer = iaRand(45, 150);
+        b.pace = 1;
+        b.stepFrame = b.wigglePhase0;
+        b.skillReady = frameCount + iaRand(95, 270);
+      }
+
+      // 漫游时各自变速。结伴、受惊和技能仍由各自的动作逻辑接管。
+      function petMotion(b) {
+        const id = b.type.id;
+        const stride = b.wigglePhase * 0.54;
+        const phase = b.wigglePhase0 + frameCount * 0.035 * b.speedFactor;
+        let target = 1, wobble = 0;
+        switch (id) {
+          case 'daisyPup': case 'citrusFox': case 'bellCat': case 'spellCat': case 'cookieHam': {
+            // 小狗和狐狸撒腿跑，猫咪和仓鼠偶尔停步，起跑和刹车都留一点缓冲。
+            if (b.behaviorTimer <= 0) {
+              const run = id === 'daisyPup' || id === 'citrusFox';
+              b.state = b.state === 'move' ? (run ? 'dash' : 'rest') : 'move';
+              const hamster = id === 'cookieHam';
+              b.behaviorTimer = b.state === 'move'
+                ? (hamster ? iaRand(40, 75) : iaRand(115, 225))
+                : (hamster ? iaRand(18, 40) : run ? iaRand(25, 45) : iaRand(44, 85));
+              if (b.state !== 'move' && !b.ia && !b.skill && !hamster) {
+                sayBubble(b, run ? (id === 'citrusFox' ? '嗷' : '汪') : '♪', 45);
+              }
+            }
+            // 接到曲奇时先结束休息，避免加速时仍然停在原地。
+            if (b.skill?.id === 'cookieHam' && b.state === 'rest') {
+              b.state = 'move';
+              b.behaviorTimer = SKILL_FRAMES;
+            }
+            if (b.state === 'rest') target = 0;
+            else if (b.state === 'dash') target = id === 'citrusFox' ? 1.7 : 1.45;
+            else target = 1 + 0.14 * Math.sin(phase * 2);
+            break;
+          }
+          case 'berryBun': case 'lotusFrog': {
+            // 跳跃水平速度和腾空高度用同一个周期，青蛙落地后会蹲一会儿。
+            const hop = Math.max(0, Math.sin(stride));
+            return { pace: id === 'lotusFrog' ? 0.06 + 2.55 * hop : 0.4 + 1.9 * hop, wobble };
+          }
+          case 'starBat': case 'wingPig':
+            wobble = 0.5 * Math.sin(phase * (id === 'starBat' ? 2.3 : 1.2));
+            target = 1 + 0.25 * Math.sin(phase * 1.6);
+            break;
+          case 'sodaWhale': case 'bubbleSeal': case 'peachAxolotl':
+            wobble = 0.42 * Math.sin(phase);
+            target = 1 + 0.35 * Math.sin(phase * (id === 'bubbleSeal' ? 2.8 : 1.4));
+            break;
+          case 'eggChick': case 'berryShroom':
+            wobble = 0.34 * Math.sin(stride);
+            target = 1 + 0.25 * Math.cos(stride * 2);
+            break;
+          case 'cloudRam': case 'sproutDrake':
+            wobble = 0.16 * Math.sin(stride);
+            target = 1 + 0.27 * Math.sin(phase);
+            break;
+        }
+        b.pace += (target - b.pace) * 0.12;
+        return { pace: b.pace, wobble };
+      }
+
       function moveWithSkill(b) {
         const c = b.skill;
         if (b.flowerUntil > frameCount) { b.vx *= 1.7; b.vy *= 1.7; }
@@ -2549,9 +2613,11 @@
           }
         } else if (c.id === 'cloudRam') {
           for (let k = -2; k <= 2; k++) petOval(x + k * 17, y + 32 + k % 2 * 4, 18, 14, '#f7ebff', 1.6);
-          ctx.fillStyle = '#8854d9';
-          ctx.font = 'bold 20px monospace';
-          ctx.fillText('Zzz', x + 22, y - 34 - pulse * 14);
+          // 月牙和星星随云床轻轻浮动。
+          petPart(x + 36, y - 33 - pulse * 10, 0.22 * Math.sin(a), 1, () => {
+            petPath('M0 -11 C-19 -8 -12 17 5 10 Q10 8 11 4 C0 8 -6 -3 0 -11Z', '#ffdf64', 1.8);
+            petStar(10, -8, a);
+          });
         } else if (c.id === 'spellCat') {
           for (const dx of [0, c.dir * Math.min(260, c.space)]) {
             const cx = c.x + dx;
@@ -2590,11 +2656,17 @@
           ctx.stroke();
           petOval(x - r * 0.48, y - r * 0.67, 10, 4, '#fff', 0, -0.6);
         } else if (c.id === 'bellCat') {
-          ctx.font = 'bold 26px sans-serif';
-          ctx.fillStyle = '#ee5179';
-          ctx.fillText('♫', x + 34 * Math.sin(a * 2), y - 45);
-          ctx.fillStyle = '#794eda';
-          ctx.fillText('♪', x - 40 * Math.cos(a * 2), y - 35);
+          // 用一对摇摆的小铃铛表现节拍。
+          for (const side of [-1, 1]) {
+            const beat = Math.sin(5 * a) * side;
+            petPart(x + side * 40, y - 29 + 7 * beat, 0.42 * beat, side, () => {
+              petOval(0, -9, 3, 3, '#ffdd57', 1.6);
+              petOval(0, 8, 3, 3, '#ff9d47', 1.6);
+              petPath('M-9 6 Q-6 3 -6 -2 C-6 -10 6 -10 6 -2 Q6 3 9 6Z', '#ffda56', 1.8);
+              petOval(-2, -3, 1.5, 2, '#fff9c9');
+              if (beat > 0.35) petStar(12, -6, a);
+            });
+          }
         } else if (c.id === 'peachAxolotl' || c.id === 'berryShroom') {
           for (let i = 0; i < 7; i++) {
             const dx = Math.sin(i * 9 + a) * 55;
@@ -2617,34 +2689,6 @@
             skillHeart(x + 30 * Math.sin(a * 2), y - 40 - 13 * pulse, 0.85);
           }
         }
-        ctx.restore();
-      }
-
-      function drawSkillLabel(b) {
-        const c = b.skill;
-        const t = skillProgress(c);
-        const text = PET_SKILLS[c.id].name;
-        const x = Math.max(54, Math.min(width - 54, b.x));
-        const extra = c.id === 'berryShroom' || c.id === 'bellCat' ? 15 : 0;
-        const top = b.y - skillLift(b) - (69 + extra) * stackSizeMult(b);
-        const below = b.y + 61 * stackSizeMult(b);
-        const y = top < hudHeight + 16 || b.stack > 1
-          ? Math.min(height - dockHeight - 16, below) : top;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, t * 15, (1 - t) * 8);
-        ctx.translate(x, y);
-        ctx.fillStyle = '#fffdf6';
-        ctx.strokeStyle = PET_INK;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-49, -14, 98, 28, b.type.partner ? 3 : 14);
-        ctx.fill(); ctx.stroke();
-        petOval(-36, 0, 5, 5, b.type.color, 1.2);
-        ctx.fillStyle = PET_INK;
-        ctx.font = 'bold 15px "PingFang SC", sans-serif';
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'center';
-        ctx.fillText(text, 6, 1);
         ctx.restore();
       }
 
@@ -2932,7 +2976,6 @@
         ctx.fillStyle = '#fff';
         ctx.fillText(text, 0, 1);
         ctx.restore();
-        if (bug.mergeFlash > 0) bug.mergeFlash = Math.max(0, bug.mergeFlash - 0.04);
       }
 
       // 五色瓢虫：随时间慢慢转色相，每只的起始颜色不一样
@@ -3478,11 +3521,11 @@
       }
 
       function drawPixelPet(bug, time, expression) {
-        const { id, partner } = bug.type;
-        const frame = Math.floor(time / 6) % 8;
+        const id = bug.type.id;
+        const frame = Math.floor(bug.stepFrame ?? time / 6) % 8;
         let lift = [0,0,1,1,0,0,1,1][frame];
-        if (partner === 'starBat' || partner === 'bubbleSeal') lift = [0,1,2,1,0,-1,-2,-1][frame];
-        if (partner === 'berryBun') lift = Math.round(Math.max(0, Math.sin(bug.wigglePhase * 0.54)) * 4);
+        if (id === 'wingPig' || id === 'sodaWhale') lift = [0,1,2,1,0,-1,-2,-1][frame];
+        if (id === 'lotusFrog' && !bug.skill) lift = Math.round(Math.max(0, Math.sin(bug.wigglePhase * 0.54)) * 4);
         if (bug.state === 'rest') lift = 0;
         const sprite = pixelFrame(id, frame, expression);
         ctx.imageSmoothingEnabled = false;
@@ -8922,22 +8965,9 @@
           // 按物种区分真实习性与速度节奏
           bug.behaviorTimer--;
           if (bug.type.pet) {
-            const motion = bug.type.partner || id;
-            if (motion === 'starBat' || motion === 'bubbleSeal') {
-              wobble = Math.sin(frameCount * 0.062 + bug.wigglePhase0) * 0.55;
-            } else if (motion === 'berryBun') {
-              speedMult *= 0.5 + Math.max(0, Math.sin(bug.wigglePhase * 0.54)) * 1.6;
-            } else if (motion === 'daisyPup' || motion === 'bellCat') {
-              if (bug.behaviorTimer <= 0) {
-                const pup = motion === 'daisyPup';
-                bug.state = bug.state === 'move' ? (pup ? 'dash' : 'rest') : 'move';
-                bug.behaviorTimer = bug.state === 'move' ? iaRand(140, 240) : iaRand(35, 65);
-                if (bug.state !== 'move' && !bug.ia) sayBubble(bug, id === 'citrusFox' ? '嗷' : pup ? '汪' : '♪', 45);
-              }
-              speedMult *= bug.state === 'rest' ? 0 : bug.state === 'dash' ? 1.65 : 1;
-            } else {
-              wobble = Math.sin(bug.wigglePhase * 0.54) * (motion === 'eggChick' ? 0.38 : 0.15);
-            }
+            const motion = petMotion(bug);
+            speedMult *= motion.pace;
+            wobble = motion.wobble;
           } else if (id === 'caterpillar') {
             // 毛毛虫：一伸一缩的蠕动节奏
             speedMult *= 0.32 + 0.95 * Math.abs(Math.sin(bug.wigglePhase * 0.45));
@@ -9147,7 +9177,11 @@
             if (id === 'grasshopper') bug.hopAir = 0;
           }
 
-          bug.wigglePhase += (id === 'snail' ? 0.06 : 0.22) * Math.max(0.5, bug.type.speed * (bug.state === 'pause' ? 0.15 : 1));
+          if (bug.type.pet) {
+            bug.wigglePhase += 0.22 * bug.type.speed * bug.speedFactor;
+          } else {
+            bug.wigglePhase += (id === 'snail' ? 0.06 : 0.22) * Math.max(0.5, bug.type.speed * (bug.state === 'pause' ? 0.15 : 1));
+          }
 
           // 随机转向（蜗牛/独角仙转向平缓，蚂蚁/蚊子转向频繁）
           bug.turnTimer--;
@@ -9172,6 +9206,11 @@
           bug.vy = Math.sin(bug.angle + wobble) * bug.type.speed * speedMult;
 
           if (bug.type.pet) moveWithSkill(bug);
+          if (bug.type.partner) {
+            // 像素步频跟随实际位移，静止时保留缓慢的待机动作。
+            const speed = Math.hypot(bug.vx, bug.vy);
+            bug.stepFrame = (bug.stepFrame + Math.min(0.34, 0.05 + speed * 0.08)) % 8;
+          }
           bug.x += bug.vx;
           bug.y += bug.vy;
 
@@ -9214,11 +9253,14 @@
             bug.bubbleTimer = 100 + Math.random() * 180;
           }
 
-          if (bug.skill) drawSkillPet(bug);
-          else drawBug(bug);
-          drawStackLabel(bug);
+          if (bug.skill) {
+            drawSkillPet(bug);
+          } else {
+            drawBug(bug);
+            drawStackLabel(bug);
+          }
+          if (bug.mergeFlash > 0) bug.mergeFlash = Math.max(0, bug.mergeFlash - 0.04);
         }
-        for (const b of bugs) if (b.skill?.owner === b) drawSkillLabel(b);
 
         // 更新并绘制大航海战舰与加农炮弹
         updateShipsAndCannons();
@@ -9466,8 +9508,8 @@
           if (!b.type.pet || !!b.type.partner === pixel) continue;
           b.skill = null;
           b.flowerUntil = 0;
-          b.skillReady = frameCount + iaRand(95, 270);
           b.type = activePets.find(t => pixel ? t.partner === b.type.id : t.id === b.type.partner);
+          resetPetMotion(b);
         }
         if (!localPreview && location.protocol.startsWith('http')) {
           const url = new URL(location.href);
