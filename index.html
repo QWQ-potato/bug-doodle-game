@@ -11614,6 +11614,40 @@
         updateHUD();
       }
 
+      // 调试页右上角显示自动更新进度（只在有新版下载时出现，OBS 画面里不显示）
+      if (isDebugMode && location.protocol.startsWith('http')) {
+        const badge = document.createElement('div');
+        badge.style.cssText = 'position:fixed;top:8px;right:8px;z-index:9999;padding:6px 10px;border-radius:10px;' +
+          'background:rgba(255,255,255,.92);color:#5a4a3a;font:12px/1.4 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15);' +
+          'pointer-events:none;display:none;max-width:60vw';
+        document.body.appendChild(badge);
+        const mb = (n) => (n / 1048576).toFixed(1) + 'MB';
+        const pollUpdate = async () => {
+          let next = 5000;
+          try {
+            const s = await (await fetch('/api/update', { cache: 'no-store' })).json();
+            if (s.state === 'downloading') {
+              const pct = s.total > 0 ? Math.floor(s.done * 100 / s.total) + '% ' : '';
+              const tot = s.total > 0 ? mb(s.total) : '?';
+              badge.textContent = `⬇️ 正在下载新版 ${s.latest}：${pct}(${mb(s.done)}/${tot}) ${(s.speed / 1024).toFixed(1)}KB/s · ${s.threads} 条连接`;
+              badge.style.display = 'block';
+              next = 2000;
+            } else if (s.state === 'ready') {
+              badge.textContent = `✅ 新版 ${s.latest} 已下好，下次打开程序自动换上`;
+              badge.style.display = 'block';
+            } else if (s.state === 'checking' && s.message && s.message.startsWith('检查更新失败')) {
+              badge.textContent = '🔄 ' + s.message;
+              badge.style.display = 'block';
+            } else {
+              badge.style.display = 'none';
+              if (s.state === 'latest' || s.state === 'off') return;
+            }
+          } catch (e) { /* 服务端没开就算了 */ }
+          setTimeout(pollUpdate, next);
+        };
+        pollUpdate();
+      }
+
       requestAnimationFrame(updateAndRender);
     })();
   </script>

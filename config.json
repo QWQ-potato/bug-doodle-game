@@ -2,6 +2,11 @@
   "room_id": 1879007211,
   "cookie": "",
   "listen_addr": ":8080",
+  "update": {
+    "threads": 4,
+    "proxy": "",
+    "mirrors": []
+  },
   "rules": {
     "bugs_per_gift": 1,
     "captain_lamp_gifts": [

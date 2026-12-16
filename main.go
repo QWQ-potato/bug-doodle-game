@@ -44,11 +44,12 @@ const DefaultRoomID = 1879007211
 
 // Config 配置结构（对应 config.json）
 type Config struct {
-	RoomID     int    `json:"room_id"`
-	Cookie     string `json:"cookie"`
-	ListenAddr string `json:"listen_addr"`
-	Debug      bool   `json:"debug"` // true 时打印每条 B站消息的 cmd 和礼物原始包
-	Rules      Rules  `json:"rules"`
+	RoomID     int          `json:"room_id"`
+	Cookie     string       `json:"cookie"`
+	ListenAddr string       `json:"listen_addr"`
+	Debug      bool         `json:"debug"`  // true 时打印每条 B站消息的 cmd 和礼物原始包
+	Update     UpdateConfig `json:"update"` // 自动更新的下载设置（加速地址、代理、并发数），都可以不写
+	Rules      Rules        `json:"rules"`
 }
 
 // debugMode 由 config.json 的 "debug": true 或启动参数 -debug 打开
@@ -1774,12 +1775,16 @@ func main() {
 	log.Printf("🐾 涂鸦萌宠大作战 版本 %s", Version)
 	cleanupOldExe(exePath)
 	if !*noUpdate {
-		checkAndUpdate(exePath) // 有新版会下载替换并重启，不会返回
+		applyStagedUpdate(exePath) // 上次后台下好的新版，换上并重启，不会返回
 	}
 
 	cfg, err := loadOrCreateConfig(*cfgPath)
 	if err != nil {
 		log.Fatalf("读取配置文件 %s 失败: %v", *cfgPath, err)
+	}
+	if !*noUpdate {
+		// 最多等 20 秒：下完就换新版重启；没下完就先开游戏，后台不限时接着下
+		startUpdater(exePath, cfg.Update)
 	}
 	debugMode = cfg.Debug || *debugFlag
 	log.Printf("[配置] 读取 %s：房间=%d 登录cookie=%v debug=%v", *cfgPath, cfg.RoomID, cfg.Cookie != "", debugMode)
@@ -1820,6 +1825,7 @@ func main() {
 
 	// 小镇生态设置（画布启动时读取）
 	mux.HandleFunc("/api/eco", ecoConfigHandler(&cfg.Rules.EcoRules))
+	mux.HandleFunc("/api/update", updateStatusHandler) // 自动更新进度（调试页右下角显示）
 
 	// 本地模拟送礼接口
 	mux.HandleFunc("/api/mock", func(w http.ResponseWriter, r *http.Request) {
