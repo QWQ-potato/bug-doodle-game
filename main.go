@@ -114,13 +114,16 @@ type Rules struct {
 	MusicCheerChance      float64 `json:"music_cheer_chance"`       // 每次听到音乐欢呼的概率，默认 0.5
 	MusicCheerCooldownSec int     `json:"music_cheer_cooldown_sec"` // 两次欢呼至少隔多少秒；一直在放歌时也按这个间隔再抽一次，默认 180
 	MusicCheerFormation   string  `json:"music_cheer_formation"`    // random（默认，随机）| line（排成一排）| circle（围成一圈）
+
+	// 小镇生态：白天黑夜、零食、好朋友、稀有事件、弹幕互动（字段见 eco.go）
+	EcoRules
 }
 
 func (r *Rules) musicCheerOn() bool { return r.MusicCheer == nil || *r.MusicCheer }
 
 // GameEvent 推送给前端透明画布的事件协议
 type GameEvent struct {
-	Type        string `json:"type"`                   // summon_bug | kill_single | ship_lamp | blind_box | pesticide | gift(不掉虫子的普通礼物) | music_cheer(听歌欢呼)
+	Type        string `json:"type"`                   // summon_bug | kill_single | ship_lamp | blind_box | pesticide | gift(不掉虫子的普通礼物) | music_cheer(听歌欢呼) | eco(小镇生态弹幕互动)
 	Count       int    `json:"count,omitempty"`        // 数量（虫子数/杀灭数/灯牌攻击次数）
 	User        string `json:"user,omitempty"`         // 观众昵称
 	UID         int    `json:"uid,omitempty"`          // 观众 UID
@@ -551,6 +554,7 @@ func loadOrCreateConfig(path string) (*Config, error) {
 	} else if cfg.Rules.MusicCheerCooldownSec < 30 {
 		cfg.Rules.MusicCheerCooldownSec = 30
 	}
+	cfg.Rules.normalizeEco()
 	return &cfg, nil
 }
 
@@ -1637,10 +1641,13 @@ func startBilibiliClient(cfg *Config, hub *WSHub) (stop func()) {
 
 	c := client.NewClient(cfg.RoomID)
 
-	// 打印直播间弹幕日志（仅终端显示，不触发游戏交互）
+	// 打印直播间弹幕日志；弹幕里有生态关键词（投喂/晚安/早安/摸摸/开派对）就让小伙伴们回应
 	c.OnDanmaku(func(d *message.Danmaku) {
 		if d.Sender != nil {
 			log.Printf("[B站弹幕] %s(UID:%d): %s", d.Sender.Uname, d.Sender.Uid, d.Content)
+			if handleEcoDanmaku(&cfg.Rules.EcoRules, hub, d.Sender.Uname, d.Sender.Uid, d.Content) {
+				log.Printf("[生态] %s 的弹幕触发了小镇互动", d.Sender.Uname)
+			}
 		} else {
 			log.Printf("[B站弹幕] %s", d.Content)
 		}
@@ -1811,6 +1818,9 @@ func main() {
 	// B站观众头像本地代理
 	mux.HandleFunc("/avatar", handleAvatarProxy)
 
+	// 小镇生态设置（画布启动时读取）
+	mux.HandleFunc("/api/eco", ecoConfigHandler(&cfg.Rules.EcoRules))
+
 	// 本地模拟送礼接口
 	mux.HandleFunc("/api/mock", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -1907,8 +1917,17 @@ func main() {
 		case "music":
 			// 模拟听到音乐（必定欢呼，不看概率和冷却）：mode=line 排成一排 | circle 围成一圈 | 不填随机
 			ev = GameEvent{Type: "music_cheer", Mode: pickCheerFormation(q.Get("mode"))}
+		case "eco":
+			// 模拟生态弹幕（不看冷却）：mode=feed 投喂 | sleep 晚安 | wake 早安 | pet 摸摸 | party 开派对
+			mode := q.Get("mode")
+			switch mode {
+			case "feed", "sleep", "wake", "pet", "party":
+			default:
+				mode = "feed"
+			}
+			ev = GameEvent{Type: "eco", Mode: mode, User: user}
 		default:
-			http.Error(w, "usage: /api/mock?action=bug|kill|captain_lamp|guard|admiral|gift|pesticide|box|music&user=名字&count=1", http.StatusBadRequest)
+			http.Error(w, "usage: /api/mock?action=bug|kill|captain_lamp|guard|admiral|gift|pesticide|box|music|eco&user=名字&count=1", http.StatusBadRequest)
 			return
 		}
 

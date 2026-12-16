@@ -78,6 +78,25 @@
     "music_cheer": true,
     "music_cheer_chance": 0.5,
     "music_cheer_cooldown_sec": 180,
-    "music_cheer_formation": "random"
+    "music_cheer_formation": "random",
+    "eco": true,
+    "eco_day_night": true,
+    "eco_day_sec": 300,
+    "eco_night_sec": 120,
+    "eco_show_clock": true,
+    "eco_food_max": 8,
+    "eco_food_grow_sec": 30,
+    "eco_gift_food_chance": 0.35,
+    "eco_rare_events": true,
+    "eco_rare_gap_sec": 120,
+    "eco_bestie_bonds": 3,
+    "eco_danmaku": true,
+    "eco_danmaku_cooldown_sec": 20,
+    "eco_danmaku_user_cooldown_sec": 60,
+    "eco_feed_words": ["投喂", "喂食", "喂饭"],
+    "eco_sleep_words": ["晚安", "睡觉"],
+    "eco_wake_words": ["早安", "起床"],
+    "eco_pet_words": ["摸摸", "抱抱", "贴贴"],
+    "eco_party_words": ["开派对", "派对"]
   }
 }

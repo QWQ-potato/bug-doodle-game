@@ -620,6 +620,23 @@
       font-size: 15px;
     }
     #openBook:hover { background: #f9dcff; }
+    #openEco, #ecoBook button { font: inherit; color: #35283b; border: 2px solid #35283b; cursor: pointer; font-weight: 700; }
+    #openEco { padding: 9px 13px; background: #d3f9d8; border-radius: 18px 13px 18px 14px; box-shadow: 3px 3px #35283b; transform: rotate(1.5deg); font-size: 15px; }
+    #openEco:hover { background: #ebfbee; }
+    #ecoBook { color: #35283b; width: min(820px, 94vw); max-height: 90vh; background: #fffaeb; border: 3px solid #35283b; border-radius: 22px; box-shadow: 5px 6px #35283b; padding: 20px; }
+    #ecoBook::backdrop { background: #251c39aa; }
+    #ecoBook header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    #ecoBook h2 { font-size: 23px; margin: 0; }
+    #ecoBook h3 { font-size: 17px; margin: 18px 0 8px; }
+    #ecoBook p { margin: 5px 0 14px; font: 14px/1.5 sans-serif; color: #625369; }
+    #ecoBook #closeEco { width: 34px; height: 34px; background: #b2f2bb; border-radius: 50%; font-size: 21px; }
+    #ecoList { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+    #ecoList button { text-align: left; padding: 9px 10px; background: white; border-radius: 14px; box-shadow: 2px 3px #35283b; transition: transform .12s; }
+    #ecoList button:hover, #ecoList button:focus-visible { background: #fff4bd; transform: translateY(-2px); }
+    #ecoList small { display: block; font: 12px/1.4 sans-serif; color: #625369; margin-top: 3px; }
+    #ecoRelList { display: flex; flex-wrap: wrap; gap: 6px; font: 13px/1.4 sans-serif; }
+    #ecoRelList span { background: white; border: 1.5px solid #35283b; border-radius: 10px; padding: 3px 8px; }
+    @media (max-width: 730px) { #ecoList { grid-template-columns: repeat(2, 1fr); } #openEco { font-size: 13px; padding: 8px; } }
     #skillBook {
       color: #35283b;
       width: min(820px, 94vw);
@@ -748,6 +765,14 @@
     <div id="skillList"></div>
   </dialog>
 
+  <dialog id="ecoBook" aria-labelledby="ecoTitle">
+    <header><h2 id="ecoTitle">小镇生态图鉴</h2><button id="closeEco" aria-label="关闭生态图鉴">×</button></header>
+    <p>点一下就演示对应的互动。需要的小伙伴不在场会先召唤出来。</p>
+    <div id="ecoList"></div>
+    <h3>谁和谁是什么关系</h3>
+    <div id="ecoRelList"></div>
+  </dialog>
+
   <!-- 底部操作台 -->
   <footer class="controls-dock">
     <div class="tool-row">
@@ -758,6 +783,7 @@
         <button class="weapon-chip" data-weapon="eraser">🧽 大橡皮</button>
       </div>
       <button id="openBook" aria-haspopup="dialog">技能图鉴</button>
+      <button id="openEco" aria-haspopup="dialog" hidden>生态图鉴</button>
     </div>
 
     <div class="main-buttons">
@@ -1563,6 +1589,7 @@
           showToast('🌈 稀有五色瓢虫出现啦！它的颜色会一直变哦～');
         }
         bugs.push(bug);
+        ecoOnSpawn(bug);
 
         // 召唤铅笔烟雾粒子
         for (let i = 0; i < 8; i++) {
@@ -1660,6 +1687,7 @@
         if (idx === -1) return;
         bugs.splice(idx, 1);
         bug.dead = true;
+        ecoOnRemove(bug);
         // 同伴被拍扁：附近的虫子吓得四散逃跑
         if (!silent && bugs.length > 0) scareAround(bug.x, bug.y, 170, 55, bug.type.id);
 
@@ -1885,6 +1913,7 @@
             continue;
           }
           startIA(b, 'flee', null, frames + Math.random() * 25, { src, mult: 2.1 });
+          ecoMood(b, -4);
           sayBubble(b, b.type.id === 'pillbug' ? '😣' : sameKindId && b.type.id === sameKindId ? '呜' : '!', frames);
           if (d < radius * 0.4) b.dizzy = Math.max(b.dizzy, 0.5);
         }
@@ -1896,6 +1925,7 @@
         startIA(b, 'burnt', dragon, 95, { src: dragon, mult: 2.3 });
         b.burnt = 360;
         sayBubble(b, '好烫', 80);
+        ecoMood(b, -10);
         iaFloat(b.x, b.y - 30, ['🔥好烫!', '🔥烤焦啦!', '🔥救命!'][Math.floor(Math.random() * 3)], '#e8590c', 0.9);
       }
 
@@ -1913,6 +1943,7 @@
           finishIA(bug);
           return bug.ia ? steerInteraction(bug) : null;
         }
+        if (ECO_KINDS.has(ia.kind)) return ecoSteer(bug, ia, o);
         switch (ia.kind) {
           case 'greet': {
             // 先互相凑过去，碰到了才停下来打招呼
@@ -2039,6 +2070,7 @@
         Object.assign(a.ia, { phase: 'lock', lockT: 0, axis, cx, cy, winSign });
         b.ia.phase = 'lock';
         iaFloat(cx, cy - 46, '⚔️ 角力!', '#c92a2a', 1.3);
+        if (ecoCfg.enabled) ecoSpotlight(cx, cy, { max: 6, radius: 170, frames: 260, exclude: [a, b], words: ['加油!', '顶住!', '哇!', '!', '冲!'] });
         screenShake = Math.max(screenShake, 6);
         particles.push({ kind: 'ring', x: cx, y: cy, vx: 0, vy: 0, size: 60, life: 1, decay: 0.035, color: '#ff922b' });
         for (let i = 0; i < 6; i++) {
@@ -2121,7 +2153,9 @@
       function finishIA(bug) {
         const ia = bug.ia;
         const o = ia.other;
+        if (ECO_KINDS.has(ia.kind)) { ecoFinish(bug, ia); return; }
         if (ia.kind === 'greet') {
+          if (ia.lead && o && !o.dead && ecoCfg.enabled) ecoBond(bug, o);
           if (!ia.lead && o && !o.dead) {
             startIA(bug, 'follow', o, iaRand(220, 420));
             sayBubble(bug, '♪', 80);
@@ -2132,6 +2166,12 @@
           return;
         }
         if (ia.kind === 'argue') {
+          if (ia.mend && o && !o.dead) {
+            // 猫狗拌嘴：哼一声扭头，过一会儿又凑回来和好
+            startIA(bug, 'makeup', o, 9999, { lead: ia.lead, walk: 260, done: false });
+            sayBubble(bug, '哼', 60);
+            return;
+          }
           if (o && !o.dead) {
             startIA(bug, 'leave', o, 45);
             sayBubble(bug, '哼', 60);
@@ -2151,12 +2191,13 @@
       // 扫描谁和谁碰上了，安排新的互动
       function scanInteractions() {
         let active = 0;
-        for (const b of bugs) if (b.ia) active++;
+        for (const b of bugs) if (b.ia && b.ia.kind !== 'nap' && b.ia.kind !== 'watch' && b.ia.kind !== 'role') active++;
         const cap = Math.max(4, Math.floor(bugs.length * IA_MAX_ACTIVE_RATIO));
 
         // 黄金甲虫：闪闪发光，附近路过的虫子会变成小粉丝跟在它后面（最多 4 个）
         for (const g of bugs) {
           if (g.type.id !== 'golden' || g.dead || g.ia || g.socialCd > 0) continue;
+          if (ecoCfg.enabled && ecoClock.night) continue; // 夜里黄金甲虫也睡了，不招粉丝
           g.socialCd = 45;
           let fans = 0;
           for (const o of bugs) if (o.ia && o.ia.kind === 'fan' && o.ia.other === g) fans++;
@@ -2220,6 +2261,10 @@
             }
           }
 
+          // 小镇生态：吃东西、玩耍、好朋友、怕生、欢迎新朋友…
+          const ecoUsed = ecoScanBug(b);
+          if (ecoUsed) { active += ecoUsed; continue; }
+
           // 找最近的邻居 + 最近的同类
           let near = null, nd = Infinity, mate = null, md = 240;
           for (const o of bugs) {
@@ -2276,6 +2321,1369 @@
             b.socialCd = iaRand(80, 160);
           }
         }
+      }
+
+      // ============================
+      // 小镇生态：每只小伙伴都有自己的朋友、对头、口味和作息（设计见 docs/生态设计.md）
+      // ----------------------------
+      // 新增的互动（都挂在 bug.ia 上，和原有互动同一套机制）：
+      //   play 一起玩（你追我赶 / 小狗玩球 / 猫扑蝴蝶）  eat 吃零食  carry 蚂蚁扛饼干
+      //   nap 夜里睡觉  watch 围观  comfort 安慰  hideBehind 躲到朋友身后  sing 蟋蟀对唱
+      //   makeup 吵完和好  welcome 欢迎新朋友  role 稀有事件里的角色
+      // 只改变移动、表情和画面，不会让任何小伙伴死亡，不影响计分。
+      // ============================
+      const ECO_DEFAULTS = {
+        enabled: true, dayNight: true, daySec: 300, nightSec: 120, showClock: true,
+        foodMax: 8, foodGrowSec: 30, giftFoodChance: 0.35,
+        rareEvents: true, rareGapSec: 120, bestieBonds: 3
+      };
+      const ecoCfg = { ...ECO_DEFAULTS };
+      const ecoClock = { night: false, start: 0, len: ECO_DEFAULTS.daySec * 60 };
+      function applyEcoConfig(c) {
+        if (!c || typeof c !== 'object') return;
+        for (const k of Object.keys(ECO_DEFAULTS)) {
+          if (typeof c[k] === typeof ECO_DEFAULTS[k]) ecoCfg[k] = c[k];
+        }
+        ecoClock.len = (ecoClock.night ? ecoCfg.nightSec : ecoCfg.daySec) * 60;
+        if (!ecoCfg.enabled) ecoReset();
+      }
+
+      // diet 爱吃什么（flower 小花 / leaf 嫩叶 / crumb 饼干屑 / berry 小莓果）
+      // night 夜猫子  sleepy 天黑就困  shy 怕生（shell 缩壳 / roll 缩球 / camo 隐身 / hide 躲朋友身后）
+      // loud 大块头、大嗓门，会吓到怕生的  curious 爱围观  carry 会把饼干扛回家  gross 人见人嫌
+      const ECO_PROFILE = {
+        snail: { diet: ['leaf'], sleepy: 1, shy: 'shell' },
+        caterpillar: { diet: ['leaf'], sleepy: 1 },
+        rhino: { diet: ['berry'], sleepy: 1, loud: 1 },
+        ladybug: { diet: ['flower', 'berry'], sleepy: 1, curious: 1 },
+        grasshopper: { diet: ['leaf'], sleepy: 1, curious: 1 },
+        butterfly: { diet: ['flower'], sleepy: 1 },
+        spider: { night: 1 },
+        ant: { diet: ['crumb'], sleepy: 1, curious: 1, carry: 1 },
+        bee: { diet: ['flower'], sleepy: 1 },
+        mosquito: { night: 1 },
+        cockroach: { diet: ['crumb'], night: 1, loud: 1, gross: 1 },
+        dragonfly: { sleepy: 1 },
+        golden: { diet: ['berry'], sleepy: 1 },
+        chameleon: { sleepy: 1, shy: 'camo' },
+        rainbow: { diet: ['flower', 'berry'], sleepy: 1 },
+        firefly: { diet: ['flower'], night: 1, glow: 1 },
+        pillbug: { diet: ['leaf'], sleepy: 1, shy: 'roll' },
+        mantis: { sleepy: 1, curious: 1 },
+        cricket: { diet: ['leaf'], night: 1, curious: 1 },
+        moth: { diet: ['flower'], night: 1 },
+        ghost: { night: 1 },
+        monster: { diet: ['berry'], loud: 1 },
+        dragon: { loud: 1 },
+        // 手绘萌宠
+        berryBun: { diet: ['berry', 'leaf'], sleepy: 1, curious: 1 },
+        bellCat: { diet: ['berry', 'crumb'], sleepy: 1, curious: 1 },
+        sproutDrake: { diet: ['berry', 'leaf'], sleepy: 1 },
+        starBat: { diet: ['berry'], night: 1, curious: 1 },
+        bubbleSeal: { diet: ['berry', 'crumb'], sleepy: 1, curious: 1 },
+        daisyPup: { diet: ['berry', 'crumb'], sleepy: 1, curious: 1, loud: 1 },
+        peachAxolotl: { diet: ['berry'], sleepy: 1, shy: 'hide' },
+        eggChick: { diet: ['berry', 'crumb'], sleepy: 1, curious: 1 },
+        // 像素萌宠
+        citrusFox: { diet: ['berry', 'crumb'], sleepy: 1, curious: 1, loud: 1 },
+        lotusFrog: { diet: ['berry', 'flower'], sleepy: 1, curious: 1 },
+        sodaWhale: { diet: ['berry', 'crumb'], sleepy: 1 },
+        cloudRam: { diet: ['berry', 'leaf'], sleepy: 1, shy: 'hide' },
+        spellCat: { diet: ['berry', 'crumb'], night: 1, curious: 1 },
+        cookieHam: { diet: ['berry', 'crumb'], sleepy: 1, curious: 1 },
+        wingPig: { diet: ['berry', 'flower'], sleepy: 1, curious: 1 },
+        berryShroom: { diet: ['berry', 'leaf'], sleepy: 1, shy: 'hide' }
+      };
+      const ecoProf = (b) => ECO_PROFILE[b.type.id] || {};
+
+      // [甲, 乙, 关系, 屏幕上冒的字, 玩法]
+      //   friend 好朋友  play 一起玩（style: tag 抓到就换人追 / ball 甲拱着乙滚 / pounce 甲扑乙扑不到）
+      //   rival 拌嘴（mend: 吵完多半会和好）  sing 对唱
+      const ECO_RELATIONS = [
+        ['bee', 'butterfly', 'friend', '花园邻居'],
+        ['ladybug', 'rainbow', 'friend', '瓢虫姐妹'],
+        ['caterpillar', 'snail', 'friend', '慢吞吞二人组'],
+        ['snail', 'pillbug', 'friend', '慢慢走~'],
+        ['firefly', 'cricket', 'friend', '夜曲搭档'],
+        ['firefly', 'moth', 'friend', '一起发光'],
+        ['grasshopper', 'cricket', 'friend', '蹦跳兄弟'],
+        ['ghost', 'starBat', 'friend', '夜游伙伴'],
+        ['ghost', 'spellCat', 'friend', '夜游伙伴'],
+        ['sproutDrake', 'bee', 'friend', '花开啦'],
+        ['sproutDrake', 'butterfly', 'friend', '花开啦'],
+        ['berryBun', 'caterpillar', 'friend', '一起啃叶子'],
+        ['cloudRam', 'caterpillar', 'friend', '一起啃叶子'],
+        ['starBat', 'firefly', 'friend', '星星和萤火'],
+        ['wingPig', 'butterfly', 'friend', '一起飞~'],
+        ['bubbleSeal', 'peachAxolotl', 'friend', '水族好友'],
+        ['sodaWhale', 'lotusFrog', 'friend', '水族好友'],
+        ['berryBun', 'eggChick', 'friend', '软软好友'],
+        ['lotusFrog', 'berryShroom', 'friend', '雨后好友'],
+        ['cookieHam', 'cloudRam', 'friend', '软软好友'],
+        ['daisyPup', 'pillbug', 'play', '玩球!', { style: 'ball' }],
+        ['citrusFox', 'pillbug', 'play', '玩球!', { style: 'ball' }],
+        ['bellCat', 'butterfly', 'play', '扑~', { style: 'pounce' }],
+        ['spellCat', 'butterfly', 'play', '扑~', { style: 'pounce' }],
+        ['eggChick', 'grasshopper', 'play', '追蚂蚱!', { style: 'pounce' }],
+        ['cookieHam', 'grasshopper', 'play', '追蚂蚱!', { style: 'pounce' }],
+        ['daisyPup', 'berryBun', 'play', '来追我呀', { style: 'tag' }],
+        ['citrusFox', 'lotusFrog', 'play', '来追我呀', { style: 'tag' }],
+        ['starBat', 'wingPig', 'play', '来追我呀', { style: 'tag' }],
+        ['bee', 'mosquito', 'rival', '嗡嗡对决'],
+        ['ladybug', 'ant', 'rival', '抢地盘'],
+        ['daisyPup', 'bellCat', 'rival', '猫狗拌嘴', { mend: true }],
+        ['citrusFox', 'spellCat', 'rival', '猫狗拌嘴', { mend: true }],
+        ['cricket', 'cricket', 'sing', '斗蛐蛐对唱']
+      ];
+      const ecoRelMap = new Map();
+      for (const [a, b, rel, label, extra] of ECO_RELATIONS) {
+        const v = { rel, label, first: a, ...(extra || {}) };
+        ecoRelMap.set(a + '|' + b, v);
+        ecoRelMap.set(b + '|' + a, v);
+      }
+      const ecoRel = (a, b) => ecoRelMap.get(a.type.id + '|' + b.type.id) || null;
+      const ECO_KINDS = new Set(['play', 'eat', 'carry', 'nap', 'watch', 'comfort', 'hideBehind', 'sing', 'makeup', 'welcome', 'role']);
+      // 正在做生态互动、不该被萌宠技能打断的（围观、吃东西可以被打断）
+      const ecoBusy = (b) => !!(b.ia && ECO_KINDS.has(b.ia.kind) && b.ia.kind !== 'watch' && b.ia.kind !== 'eat');
+      const ECO_SOFT_KINDS = ['play', 'eat', 'nap', 'watch', 'comfort', 'hideBehind', 'sing', 'makeup', 'welcome'];
+
+      let foods = [];             // 画面上的零食 { kind, x, y, uses, born, life, carrier, big, scale }
+      let ecoEvent = null;        // 正在进行的稀有事件
+      let ecoNextEventAt = 60 * 60;
+      let ecoNextFoodAt = 0;
+      const ecoBonds = new Map(); // 'id|id' -> 一起做过几次开心的事
+
+      function ecoReset() {
+        if (ecoEvent) endEcoEvent();
+        foods = [];
+        for (const b of bugs) if (b.ia && ECO_KINDS.has(b.ia.kind)) endIA(b, 30, 90);
+        ecoClock.night = false;
+      }
+
+      function ecoBounds() {
+        return {
+          left: 70, right: width - 70,
+          top: hudHeight + 70, bottom: height - dockHeight - 70
+        };
+      }
+      function ecoClamp(x, y, pad = 0) {
+        const B = ecoBounds();
+        return {
+          x: Math.max(B.left + pad, Math.min(B.right - pad, x)),
+          y: Math.max(B.top + pad, Math.min(Math.max(B.top + pad, B.bottom - pad), y))
+        };
+      }
+      function ecoCenter() {
+        const B = ecoBounds();
+        return { x: (B.left + B.right) / 2, y: (B.top + B.bottom) / 2 };
+      }
+      function ecoRandomPoint(pad = 30) {
+        const B = ecoBounds();
+        return { x: iaRand(B.left + pad, B.right - pad), y: iaRand(B.top + pad, Math.max(B.top + pad + 1, B.bottom - pad)) };
+      }
+      function ecoNest() {
+        const B = ecoBounds();
+        return { x: B.left + 30, y: B.bottom - 10 };
+      }
+      function ecoMood(b, d) {
+        b.mood = Math.max(0, Math.min(100, (b.mood ?? 60) + d));
+      }
+      // 能参加生态互动：活着、长好了、没在欢呼/被顶飞/被烤/决斗
+      function ecoFree(b) {
+        return !b.dead && b.scale >= 1 && !b.cheer && !(b.ia && ['knock', 'burnt', 'duel', 'role'].includes(b.ia.kind));
+      }
+      function ecoIdle(b) {
+        return !b.dead && b.scale >= 1 && !b.cheer && !b.ia && !b.skill;
+      }
+      function ecoCount(ids) {
+        return bugs.filter(b => ids.includes(b.type.id) && ecoFree(b)).length;
+      }
+      function ecoMult(bug, want) {
+        return Math.max(0.45, Math.min(3, want / Math.max(0.3, bug.type.speed)));
+      }
+      // 朝某个点走，到了就停下来面朝 face
+      function ecoGo(bug, x, y, arrive, want = 1.7, face = null) {
+        const d = Math.hypot(x - bug.x, y - bug.y);
+        if (d > arrive) {
+          return { angle: Math.atan2(y - bug.y, x - bug.x), mult: ecoMult(bug, Math.min(want, 0.5 + d * 0.06)), wobble: 0, turn: 0.2, arrived: false };
+        }
+        return { angle: face != null ? face : null, mult: 0, wobble: 0, turn: 0.12, arrived: true };
+      }
+      function ecoHearts(x, y, n = 5, color = '#ff6b9d') {
+        for (let i = 0; i < n; i++) {
+          if (floatTexts.length > 60) break;
+          floatTexts.push({ x: x + iaRand(-22, 22), y: y + iaRand(-10, 10), vy: -1 - Math.random() * 0.8, text: '♥', color, scale: 0.7 + Math.random() * 0.5, life: 0.9 });
+        }
+      }
+
+      // ===== 好朋友 =====
+      function ecoBondKey(a, b) {
+        return a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
+      }
+      function ecoBond(a, b, n = 1) {
+        if (!a || !b || a === b || a.dead || b.dead) return;
+        const k = ecoBondKey(a, b);
+        const v = (ecoBonds.get(k) || 0) + n;
+        ecoBonds.set(k, v);
+        ecoMood(a, 6); ecoMood(b, 6);
+        if (v >= ecoCfg.bestieBonds && !a.bestie && !b.bestie) ecoMakeBesties(a, b);
+      }
+      function ecoMakeBesties(a, b, quiet = false) {
+        if (a.bestie && a.bestie !== b) a.bestie.bestie = null;
+        if (b.bestie && b.bestie !== a) b.bestie.bestie = null;
+        a.bestie = b; b.bestie = a;
+        ecoBonds.set(ecoBondKey(a, b), Math.max(ecoBonds.get(ecoBondKey(a, b)) || 0, ecoCfg.bestieBonds));
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        iaFloat(mx, my - 50, '💞 好朋友!', '#e64980', 1.25);
+        ecoHearts(mx, my - 20, 7);
+        particles.push({ kind: 'ring', x: mx, y: my, vx: 0, vy: 0, size: 70, life: 1, decay: 0.03, color: '#ff8fb1' });
+        if (!quiet) showToast(`💞 ${a.type.name} 和 ${b.type.name} 成了好朋友！`);
+        playPopSound(3);
+      }
+
+      // ===== 零食 =====
+      const FOOD_STYLE = {
+        flower: ['#ffa8c5', '#ffd43b', '#c3a6ff', '#ff8787'],
+        leaf: ['#8ce99a', '#69db7c', '#a9e34b'],
+        crumb: ['#f4c27a', '#e8b35d'],
+        berry: ['#ff6b8b', '#ff4d6d', '#c77dff']
+      };
+      function ecoAddFood(kind, x, y, opts = {}) {
+        if (foods.length >= 24) return null;
+        const p = ecoClamp(x, y, 10);
+        const colors = FOOD_STYLE[kind] || FOOD_STYLE.crumb;
+        const f = {
+          kind, x: p.x, y: p.y, uses: opts.uses || (kind === 'flower' ? 3 : 2),
+          born: frameCount, life: opts.life || 120 * 60, big: !!opts.big, natural: !!opts.natural,
+          color: colors[Math.floor(Math.random() * colors.length)], rot: iaRand(-0.5, 0.5),
+          scale: 0, carrier: null, gone: false
+        };
+        foods.push(f);
+        for (let i = 0; i < 5; i++) {
+          const a = Math.random() * Math.PI * 2;
+          particles.push({ kind: 'puff', x: f.x, y: f.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, size: 4 + Math.random() * 3, life: 1, decay: 0.05, color: f.color });
+        }
+        return f;
+      }
+      function ecoRemoveFood(f) {
+        f.gone = true;
+        foods = foods.filter(x => x !== f);
+      }
+      // 场上谁在，就多长谁爱吃的
+      function ecoFoodKindFor(pool) {
+        const want = {};
+        for (const b of bugs) for (const k of (ecoProf(b).diet || [])) if (pool.includes(k)) want[k] = (want[k] || 0) + 1;
+        const keys = Object.keys(want);
+        if (!keys.length) return pool[Math.floor(Math.random() * pool.length)];
+        let r = Math.random() * keys.reduce((s, k) => s + want[k], 0);
+        for (const k of keys) { r -= want[k]; if (r < 0) return k; }
+        return keys[0];
+      }
+      function ecoDropSnacks(n, x, y, pool = ['berry', 'crumb', 'flower', 'leaf']) {
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const p = x != null ? { x: x + iaRand(-90, 90), y: y + iaRand(-60, 60) } : ecoRandomPoint(60);
+          const f = ecoAddFood(ecoFoodKindFor(pool), p.x, p.y, { life: 90 * 60 });
+          if (f) out.push(f);
+        }
+        return out;
+      }
+      function ecoGiftDrop() {
+        if (!ecoCfg.enabled || Math.random() >= ecoCfg.giftFoodChance) return;
+        ecoDropSnacks(1, null, null, ['berry', 'crumb']);
+      }
+
+      // ===== 每只伙伴出生 / 离开 =====
+      function ecoOnSpawn(bug) {
+        bug.mood = 55 + Math.random() * 20;
+        bug.hunger = Math.random() * 1500;
+        bug.newcomer = frameCount + 240;
+      }
+      function ecoOnRemove(bug) {
+        const f = foods.find(x => x.carrier === bug);
+        if (f) f.carrier = null;
+        if (ecoEvent && ecoEvent.cast && ecoEvent.cast.includes(bug) && ecoEvent.critical === bug) endEcoEvent();
+        const friend = bug.bestie;
+        if (friend && !friend.dead) {
+          friend.bestie = null;
+          ecoMood(friend, -25);
+          sayBubble(friend, '呜', 150);
+          iaFloat(friend.x, friend.y - 40, '想你…', '#7048e8', 0.9);
+        }
+        for (const k of ecoBonds.keys()) if (k.includes(bug.id)) ecoBonds.delete(k);
+      }
+
+      // ===== 白天 / 夜晚 =====
+      function ecoSetNight(night, msg) {
+        ecoClock.night = night;
+        ecoClock.start = frameCount;
+        ecoClock.len = (night ? ecoCfg.nightSec : ecoCfg.daySec) * 60;
+        if (night) {
+          showToast(msg || '🌙 天黑啦，小伙伴们准备睡觉～萤火虫和蟋蟀醒啦！');
+        } else {
+          let said = 0;
+          for (const b of bugs) {
+            if (b.ia?.kind !== 'nap') continue;
+            endIA(b, 60, 200);
+            sayBubble(b, '早', 90);
+            if (said++ < 4) iaFloat(b.x, b.y - 40, ['早上好!', '伸懒腰~', '睡饱啦'][said % 3], '#f08c00', 0.85);
+          }
+          showToast(msg || '☀️ 天亮啦！小伙伴们伸个懒腰～');
+        }
+      }
+      const ecoSleepyNow = (b) => ecoClock.night && ecoProf(b).sleepy && !ecoProf(b).night && !b.type.rare;
+      function ecoNightPass() {
+        if (!ecoClock.night) return;
+        for (const b of bugs) {
+          if (!ecoSleepyNow(b) || !ecoIdle(b)) continue;
+          if (Math.random() > 0.25) continue;
+          ecoStartNap(b);
+        }
+      }
+      function ecoStartNap(b) {
+        {
+          // 找个能挤一起睡的：好朋友 > 已经睡着的同类/朋友/萌宠 > 原地
+          let anchor = null;
+          if (b.bestie && !b.bestie.dead && distTo(b, b.bestie) < 450) anchor = b.bestie;
+          if (!anchor) {
+            let best = 360;
+            for (const o of bugs) {
+              if (o === b || o.ia?.kind !== 'nap') continue;
+              const ok = o.type.id === b.type.id || ecoRel(b, o)?.rel === 'friend' || (b.type.pet && o.type.pet);
+              const d = distTo(b, o);
+              if (ok && d < best) { best = d; anchor = o; }
+            }
+          }
+          let x = b.x, y = b.y;
+          if (anchor) {
+            const tx = anchor.ia?.kind === 'nap' ? anchor.ia.x : anchor.x;
+            const ty = anchor.ia?.kind === 'nap' ? anchor.ia.y : anchor.y;
+            const a = Math.random() * Math.PI * 2;
+            const gap = (bodyR(b) + bodyR(anchor)) * 0.85;
+            x = tx + Math.cos(a) * gap; y = ty + Math.sin(a) * gap * 0.7;
+          }
+          const p2 = ecoClamp(x, y, 10);
+          startIA(b, 'nap', anchor, 999999, { x: p2.x, y: p2.y, walk: 360 });
+          sayBubble(b, '困', 60);
+        }
+        return 1;
+      }
+
+      // ===== 围观 =====
+      function ecoSpotlight(cx, cy, opts = {}) {
+        const max = opts.max ?? 6, R = opts.radius ?? 150, range = opts.range ?? 340;
+        const exclude = opts.exclude || [];
+        const cand = bugs
+          .filter(b => ecoIdle(b) && !b.type.rare && !ecoProf(b).shy && !exclude.includes(b) && Math.hypot(b.x - cx, b.y - cy) < range)
+          .sort((a, b) => (ecoProf(b).curious || 0) - (ecoProf(a).curious || 0) || Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
+          .slice(0, max);
+        cand.forEach((b, i) => {
+          const a = Math.atan2(b.y - cy, b.x - cx) + iaRand(-0.2, 0.2);
+          const r = R + bodyR(b) * 0.4;
+          const p = ecoClamp(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 0);
+          startIA(b, 'watch', null, opts.frames ?? 300, { x: p.x, y: p.y, cx, cy, seed: (i * 17) % 50, ev: opts.ev || null, words: opts.words || ['哇~', '!', '加油!'] });
+          sayBubble(b, '!', 50);
+        });
+        return cand;
+      }
+
+      // ===== 开始各种日常互动 =====
+      function ecoStartPlay(a, b, rel) {
+        const style = rel?.style || 'tag';
+        const chaser = style === 'tag' ? (Math.random() < 0.5 ? a : b) : (a.type.id === rel.first ? a : b);
+        const runner = chaser === a ? b : a;
+        const total = style === 'tag' ? iaRand(420, 560) : iaRand(360, 480);
+        startIA(chaser, 'play', runner, 9999, { lead: true, it: true, style, left: total, cool: 30, seed: Math.random() * 6, swaps: 0 });
+        startIA(runner, 'play', chaser, 9999, { lead: false, it: false, style, cool: 30, seed: Math.random() * 6, kx: 0, ky: 0 });
+        iaFloat((a.x + b.x) / 2, (a.y + b.y) / 2 - 36, rel?.label || '一起玩!', '#1c7ed6', 1);
+        sayBubble(chaser, '!', 60);
+        sayBubble(runner, style === 'ball' ? '😣' : '♪', 60);
+        return 2;
+      }
+      function ecoStartEat(b, f) {
+        startIA(b, 'eat', null, 9999, { food: f, walk: 420, eating: false });
+        sayBubble(b, '饿', 70);
+        f.eaters = (f.eaters || 0) + 1;
+        return 1;
+      }
+      function ecoStartCarry(ant, f, ev) {
+        f.carrier = ant;
+        startIA(ant, 'carry', null, 9999, { food: f, walk: f.big ? 1600 : 900, ev: ev || null });
+        sayBubble(ant, '嘿', 60);
+        iaFloat(ant.x, ant.y - 34, f.big ? '一 二 嘿咻!' : '扛回家!', '#4a4e69', 0.9);
+        let prev = ant, n = 0;
+        const helpers = bugs
+          .filter(o => o !== ant && o.type.id === 'ant' && (ev ? o.ia?.ev === ev : ecoIdle(o)) && distTo(o, ant) < (ev ? 600 : 260))
+          .sort((x, y) => distTo(x, ant) - distTo(y, ant));
+        for (const o of helpers) {
+          if (n >= (f.big ? 8 : 3)) break;
+          startIA(o, 'follow', prev, f.big ? 1600 : 900, { ev: ev || null, carryGroup: ant });
+          sayBubble(o, '嘿', 60);
+          prev = o; n++;
+        }
+      }
+      function ecoDeliver(ant, ia) {
+        const f = ia.food;
+        const nest = ecoNest();
+        if (f && !f.gone) ecoRemoveFood(f);
+        iaFloat(nest.x + 20, nest.y - 30, f?.big ? '🐜 搬家成功!' : '🐜 +1 存粮', '#4a4e69', f?.big ? 1.25 : 0.95);
+        ecoMood(ant, 20);
+        for (const o of bugs) {
+          if (o.ia?.kind === 'follow' && o.ia.carryGroup === ant) {
+            ecoBond(o, ant);
+            ecoMood(o, 15);
+            endIA(o, 120, 300);
+            sayBubble(o, '♪', 80);
+          }
+        }
+        endIA(ant, 200, 400);
+        sayBubble(ant, '♪', 80);
+      }
+
+      function ecoStartShy(b, scary) {
+        const p = ecoProf(b);
+        if (p.shy === 'shell') {
+          startIA(b, 'hide', null, iaRand(140, 220));
+          sayBubble(b, '😳', 100);
+        } else if (p.shy === 'roll') {
+          startIA(b, 'flee', scary, 70, { src: scary, mult: 1.7 });
+          sayBubble(b, '😣', 80);
+          b.state = 'roll';
+          b.behaviorTimer = 70;
+        } else if (p.shy === 'camo') {
+          b.state = 'camo';
+          b.behaviorTimer = 220;
+          b.socialCd = 260;
+          iaFloat(b.x, b.y - 30, '躲起来~', '#2b8a3e', 0.8);
+          return 1;
+        } else {
+          // 萌宠：躲到好朋友 / 最近的不怕生伙伴身后
+          let guard = b.bestie && !b.bestie.dead && distTo(b, b.bestie) < 360 ? b.bestie : null;
+          if (!guard) {
+            let best = 300;
+            for (const o of bugs) {
+              if (o === b || o === scary || o.dead || o.type.rare || ecoProf(o).shy || ecoProf(o).loud || !ecoFree(o)) continue;
+              const d = distTo(b, o);
+              if (d < best) { best = d; guard = o; }
+            }
+          }
+          if (guard) {
+            startIA(b, 'hideBehind', guard, iaRand(200, 280), { src: scary });
+            iaFloat(b.x, b.y - 40, '好怕怕…', '#7048e8', 0.85);
+          } else {
+            startIA(b, 'flee', scary, 70, { src: scary, mult: 1.6 });
+          }
+          sayBubble(b, '😳', 100);
+        }
+        ecoMood(b, -6);
+        return 1;
+      }
+
+      // 在 scanInteractions 里每只闲着的伙伴都问一遍：生态里有没有想做的事？返回占用了几只
+      function ecoScanBug(b) {
+        if (!ecoCfg.enabled) return 0;
+        const p = ecoProf(b);
+        const id = b.type.id;
+
+        // 天黑了：困了的先去睡觉
+        if (ecoSleepyNow(b) && !b.skill) return ecoStartNap(b);
+
+        // 欢迎刚来的新朋友
+        for (const o of bugs) {
+          if (o === b || !(o.newcomer > frameCount) || o.welcomed || o.scale < 1 || o.dead) continue;
+          const rel = ecoRel(b, o);
+          const ok = o.type.id === id || rel?.rel === 'friend' || rel?.rel === 'play' || (b.type.pet && o.type.pet);
+          if (!ok || distTo(b, o) > 340 || Math.random() > 0.6) continue;
+          o.welcomed = true;
+          startIA(b, 'welcome', o, 9999, { walk: 260, greeted: false });
+          sayBubble(b, '!', 60);
+          return 1;
+        }
+
+        // 饿了：找爱吃的零食
+        if (p.diet && b.hunger > 1700 && foods.length) {
+          let best = null, bd = 380;
+          for (const f of foods) {
+            if (f.gone || f.carrier || !p.diet.includes(f.kind) || (f.eaters || 0) >= 2 || f.big) continue;
+            const d = distTo(b, f);
+            if (d < bd) { bd = d; best = f; }
+          }
+          if (best && Math.random() < 0.7) return ecoStartEat(b, best);
+        }
+
+        // 好朋友不舒服：过去安慰
+        const sad = (o) => o.dizzy > 0.25 || o.burnt > 60 || o.ia?.kind === 'knock';
+        const pals = b.bestie && !b.bestie.dead ? [b.bestie] : [];
+        for (const o of bugs) if (o !== b && o !== b.bestie && (o.type.id === id || ecoRel(b, o)?.rel === 'friend')) pals.push(o);
+        for (const o of pals) {
+          if (o.dead || o.type.rare || !sad(o) || o.comforter || distTo(b, o) > 280) continue;
+          o.comforter = b;
+          startIA(b, 'comfort', o, 9999, { walk: 240, arrived: false, pats: 0 });
+          sayBubble(b, '!', 50);
+          return 1;
+        }
+
+        // 怕生：大嗓门靠太近
+        if (p.shy && b.socialCd <= 0) {
+          for (const o of bugs) {
+            if (o === b || o.dead || !ecoProf(o).loud || o.scale < 1) continue;
+            const loudNow = o.type.rare || o.state === 'dash' || o.type.id === 'rhino' || o.type.id === 'cockroach' || o.ia?.kind === 'charge' || o.ia?.kind === 'play';
+            if (!loudNow) continue;
+            if (distTo(b, o) < bodyR(b) + bodyR(o) + 70 && Math.random() < 0.6) return ecoStartShy(b, o);
+          }
+        }
+
+        // 和好朋友走散了：去找它
+        const bf = b.bestie;
+        if (bf && !bf.dead && !bf.ia && Math.random() < 0.2) {
+          const d = distTo(b, bf);
+          if (d > 260 && d < 900) {
+            startIA(b, 'follow', bf, iaRand(260, 420));
+            sayBubble(b, '♥', 80);
+            return 1;
+          }
+          if (d < 170 && Math.random() < 0.25) iaFloat((b.x + bf.x) / 2, (b.y + bf.y) / 2 - 40, '💞', '#e64980', 0.9);
+        }
+
+        // 嫌弃大蟑螂
+        if (id !== 'cockroach' && !b.type.pet || (b.type.pet && Math.random() < 0.5)) {
+          for (const o of bugs) {
+            if (o.type.id !== 'cockroach' || o.dead || o === b) continue;
+            if (distTo(b, o) < bodyR(b) + bodyR(o) + 40 && Math.random() < 0.5) {
+              startIA(b, 'leave', o, 55);
+              iaFloat(b.x, b.y - 34, '咦~', '#8d3b1b', 0.85);
+              sayBubble(b, '🤢', 60);
+              return 1;
+            }
+          }
+        }
+
+        // 关系：好朋友 / 一起玩 / 拌嘴 / 对唱
+        let pick = null, pd = 210, prel = null;
+        for (const o of bugs) {
+          if (o === b || o.dead || o.ia || o.socialCd > 0 || o.scale < 1 || o.type.rare || o.skill || o.cheer) continue;
+          const rel = ecoRel(b, o);
+          if (!rel) continue;
+          const d = distTo(b, o);
+          const bonus = o === b.bestie ? 80 : 0;
+          if (d - bonus < pd) { pd = d - bonus; pick = o; prel = rel; }
+        }
+        if (pick && Math.random() < 0.55) {
+          const o = pick;
+          if (prel.rel === 'play') return ecoStartPlay(b, o, prel);
+          if (prel.rel === 'sing') {
+            startIA(b, 'sing', o, 9999, { lead: true, k: 0, phase: 'approach', walk: 300 });
+            startIA(o, 'sing', b, 9999, { lead: false, phase: 'approach' });
+            sayBubble(b, '♪', 60); sayBubble(o, '♪', 60);
+            iaFloat((b.x + o.x) / 2, (b.y + o.y) / 2 - 36, '🎶 斗蛐蛐对唱!', '#7f5539', 1.05);
+            return 2;
+          }
+          if (prel.rel === 'rival') {
+            const mend = !!prel.mend && Math.random() < 0.75;
+            startIA(b, 'argue', o, 70, { lead: true, mend });
+            startIA(o, 'argue', b, 70, { lead: false, mend });
+            sayBubble(b, '💢', 60); sayBubble(o, '💢', 60);
+            iaFloat((b.x + o.x) / 2, (b.y + o.y) / 2 - 40, prel.label, '#e03131', 0.95);
+            ecoMood(b, -5); ecoMood(o, -5);
+            return 2;
+          }
+          if (prel.rel === 'friend') {
+            const lead = Math.random() < 0.5;
+            startIA(b, 'greet', o, 55, { lead, approach: 150 });
+            startIA(o, 'greet', b, 55, { lead: !lead, approach: 150 });
+            sayBubble(b, '♥', 70); sayBubble(o, '♥', 70);
+            if (Math.random() < 0.5) iaFloat((b.x + o.x) / 2, (b.y + o.y) / 2 - 40, prel.label, '#e64980', 0.9);
+            return 2;
+          }
+        }
+
+        // 心情太差：容易和身边的伙伴吵起来
+        if ((b.mood ?? 60) < 22 && !FLYERS.has(id)) {
+          for (const o of bugs) {
+            if (o === b || o.ia || o.dead || o.type.rare || FLYERS.has(o.type.id) || o.scale < 1 || o.socialCd > 0) continue;
+            if (distTo(b, o) < bodyR(b) + bodyR(o) + 20) {
+              startIA(b, 'argue', o, 60, { lead: true });
+              startIA(o, 'argue', b, 60, { lead: false });
+              sayBubble(b, '😤', 60); sayBubble(o, '💢', 60);
+              return 2;
+            }
+          }
+        }
+        return 0;
+      }
+
+      // ===== 每帧怎么走（被 steerInteraction 调用）=====
+      function ecoSteer(bug, ia, o) {
+        switch (ia.kind) {
+          case 'play': {
+            if (!o || o.dead || !o.ia || o.ia.kind !== 'play' || o.ia.other !== bug) { endIA(bug, 120, 260); return null; }
+            ia.t++;
+            if (ia.cool > 0) ia.cool--;
+            if (ia.lead && --ia.left <= 0) {
+              for (const x of [bug, o]) { endIA(x, 260, 520); sayBubble(x, '♥', 90); ecoMood(x, 15); x.hunger = (x.hunger || 0) + 300; }
+              if (o.type.id === 'pillbug') o.state = 'move';
+              iaFloat((bug.x + o.x) / 2, (bug.y + o.y) / 2 - 40, ['玩得好开心!', '再玩一次!', '哈哈~'][Math.floor(Math.random() * 3)], '#1c7ed6', 0.95);
+              ecoBond(bug, o);
+              return null;
+            }
+            if (bug.type.id === 'pillbug' && ia.style === 'ball') { bug.state = 'roll'; bug.behaviorTimer = 30; }
+            if (ia.kx || ia.ky) {
+              bug.x += ia.kx; bug.y += ia.ky;
+              ia.kx *= 0.9; ia.ky *= 0.9;
+              if (Math.abs(ia.kx) + Math.abs(ia.ky) < 0.2) ia.kx = ia.ky = 0;
+            }
+            if (ia.it) {
+              const d = distTo(bug, o);
+              if (ia.cool <= 0 && d < (bodyR(bug) + bodyR(o)) * 0.72) {
+                ia.cool = o.ia.cool = 45;
+                const a = angleTo(bug, o);
+                if (ia.style === 'tag') {
+                  ia.it = false; o.ia.it = true; ia.swaps = (ia.swaps || 0) + 1;
+                  iaFloat(o.x, o.y - 40, ['抓到你啦!', '换你追!', '嘿嘿~'][Math.floor(Math.random() * 3)], '#1c7ed6', 0.9);
+                  sayBubble(o, '!', 50); sayBubble(bug, '♪', 50);
+                } else {
+                  // 拱一下 / 扑空：被追的那只往前弹开
+                  const power = ia.style === 'ball' ? 7 : 5;
+                  o.ia.kx = Math.cos(a) * power; o.ia.ky = Math.sin(a) * power;
+                  iaFloat(o.x, o.y - 34, ia.style === 'ball' ? ['骨碌碌~', '汪!', '滚~'][Math.floor(Math.random() * 3)] : ['扑空啦~', '扑~', '飞走咯'][Math.floor(Math.random() * 3)], ia.style === 'ball' ? '#495057' : '#e64980', 0.85);
+                  playPopSound(ia.style === 'ball' ? -1 : 2);
+                }
+              }
+              if (ia.style === 'pounce' && ia.cool > 15) return { angle: angleTo(bug, o), mult: 0, wobble: 0, turn: 0.2 };
+              return { angle: angleTo(bug, o), mult: ecoMult(bug, ia.style === 'ball' ? 1.6 : 2.1), wobble: 0, turn: 0.2 };
+            }
+            if (ia.style === 'ball') return { angle: null, mult: 0, wobble: 0 };
+            const away = angleTo(o, bug) + Math.sin(frameCount * 0.06 + ia.seed) * 0.9;
+            return { angle: away, mult: ecoMult(bug, ia.style === 'pounce' ? 1.3 : 1.75), wobble: 0, turn: 0.15 };
+          }
+          case 'eat': {
+            const f = ia.food;
+            if (!f || f.gone || f.carrier) { endIA(bug, 60, 160); return null; }
+            if (!ia.eating) {
+              ia.t++;
+              if (--ia.walk <= 0) { f.eaters = Math.max(0, (f.eaters || 1) - 1); endIA(bug, 60, 160); return null; }
+              const s = ecoGo(bug, f.x + (ia.side || 0), f.y, bodyR(bug) * 0.5 + 10, 1.8);
+              if (s.arrived) {
+                if (ecoProf(bug).carry && f.kind === 'crumb') {
+                  f.eaters = Math.max(0, (f.eaters || 1) - 1);
+                  ecoStartCarry(bug, f);
+                  return null;
+                }
+                ia.eating = true;
+                ia.t = 100;
+                sayBubble(bug, '♪', 100);
+                // 分享：附近同口味的好朋友一起来吃
+                for (const x of bugs) {
+                  if (x === bug || !ecoIdle(x) || x.type.rare || !(ecoProf(x).diet || []).includes(f.kind)) continue;
+                  const friendly = x === bug.bestie || x.type.id === bug.type.id || ecoRel(bug, x)?.rel === 'friend' || (bug.type.pet && x.type.pet);
+                  if (!friendly || distTo(bug, x) > 230) continue;
+                  startIA(x, 'eat', null, 9999, { food: f, walk: 260, eating: false, side: (x.x < f.x ? -1 : 1) * 22, shareWith: bug });
+                  f.eaters = (f.eaters || 0) + 1;
+                  iaFloat(bug.x, bug.y - 40, '分你一口 ♥', '#e64980', 0.9);
+                  break;
+                }
+              }
+              return s;
+            }
+            if (ia.t % 14 === 0) {
+              particles.push({ kind: 'crumb', x: f.x + iaRand(-6, 6), y: f.y, vx: iaRand(-1.5, 1.5), vy: iaRand(-2, -0.5), size: 3 + Math.random() * 2, life: 1, decay: 0.05, color: f.color });
+            }
+            return { angle: angleTo(bug, f), mult: 0, wobble: 0, turn: 0.2 };
+          }
+          case 'carry': {
+            const f = ia.food;
+            if (!f || f.gone) { endIA(bug, 120, 260); return null; }
+            f.carrier = bug;
+            f.x = bug.x; f.y = bug.y - bodyR(bug) * 0.55;
+            ia.t++;
+            const n = ecoNest();
+            const s = ecoGo(bug, n.x, n.y, 30, f.big ? 0.9 : 1.2);
+            if (s.arrived || --ia.walk <= 0) { ecoDeliver(bug, ia); return null; }
+            if (frameCount % 55 === 0) iaFloat(bug.x, bug.y - 40, ['嘿咻', '嘿咻!', '加油~'][Math.floor(Math.random() * 3)], '#4a4e69', 0.75);
+            return s;
+          }
+          case 'nap': {
+            ia.t++;
+            if (!ecoClock.night && !ia.forced) { endIA(bug, 60, 200); sayBubble(bug, '早', 80); return null; }
+            if (!ia.asleep) {
+              const s = ecoGo(bug, ia.x, ia.y, 14, 1.2);
+              if (s.arrived || --ia.walk <= 0) ia.asleep = true;
+              return s;
+            }
+            if (bug.dizzy <= 0) { bug.bubble = 'z'; bug.bubbleTimer = 60; }
+            return { angle: null, mult: 0, wobble: 0 };
+          }
+          case 'watch': {
+            if (ia.ev && ia.ev !== ecoEvent) { endIA(bug, 120, 260); return null; }
+            const s = ecoGo(bug, ia.x, ia.y, 12, 2, Math.atan2(ia.cy - bug.y, ia.cx - bug.x));
+            if (s.arrived && (ia.t + ia.seed) % 70 === 0 && Math.random() < 0.5) {
+              const w = ia.words[Math.floor(Math.random() * ia.words.length)];
+              if (w.length <= 2) sayBubble(bug, w, 60);
+              else iaFloat(bug.x, bug.y - bodyR(bug) - 10, w, '#d6336c', 0.8);
+            }
+            return s;
+          }
+          case 'comfort': {
+            if (!o || o.dead) { endIA(bug, 100, 200); return null; }
+            const touch = (bodyR(bug) + bodyR(o)) * 0.9;
+            if (!ia.arrived) {
+              ia.t++;
+              if (--ia.walk <= 0) { o.comforter = null; endIA(bug, 100, 200); return null; }
+              if (distTo(bug, o) > touch) return { angle: angleTo(bug, o), mult: ecoMult(bug, 2), wobble: 0, turn: 0.2 };
+              ia.arrived = true;
+              ia.t = 110;
+              iaFloat(bug.x, bug.y - 40, ['不怕不怕', '拍拍~', '没事吧?'][Math.floor(Math.random() * 3)], '#e64980', 0.85);
+            }
+            if (ia.t % 22 === 0) {
+              ecoHearts(o.x, o.y - bodyR(o), 1);
+              o.dizzy = Math.max(0, o.dizzy - 0.15);
+              o.burnt = Math.max(0, o.burnt - 60);
+            }
+            return { angle: angleTo(bug, o), mult: 0, wobble: 0, turn: 0.2 };
+          }
+          case 'hideBehind': {
+            const s = ia.src;
+            if (!o || o.dead || !s || s.dead) { endIA(bug, 120, 260); return null; }
+            const a = angleTo(s, o);
+            const gap = bodyR(o) + bodyR(bug) * 0.55;
+            return ecoGo(bug, o.x + Math.cos(a) * gap, o.y + Math.sin(a) * gap, 10, 2.2, angleTo(bug, s));
+          }
+          case 'sing': {
+            if (!o || o.dead || o.ia?.kind !== 'sing' || o.ia.other !== bug) { endIA(bug, 160, 300); bug.state = 'move'; return null; }
+            ia.t++;
+            if (ia.phase === 'approach') {
+              if (ia.lead) {
+                if (--ia.walk <= 0) { endIA(o, 160, 300); endIA(bug, 160, 300); return null; }
+                if (distTo(bug, o) < (bodyR(bug) + bodyR(o)) * 1.9) {
+                  ia.phase = o.ia.phase = 'sing';
+                  ecoSpotlight((bug.x + o.x) / 2, (bug.y + o.y) / 2, { max: 5, radius: 140, frames: 420, exclude: [bug, o], words: ['♪', '好听!', '👏', '再来!'] });
+                }
+              }
+              return { angle: angleTo(bug, o), mult: ecoMult(bug, 1.4), wobble: 0, turn: 0.2 };
+            }
+            const lead = ia.lead ? ia : o.ia;
+            if (ia.lead) lead.k++;
+            const k = lead.k || 0;
+            const myTurn = (Math.floor(k / 50) % 2 === 0) === !!ia.lead;
+            bug.state = myTurn ? 'sing' : 'move';
+            bug.behaviorTimer = 30;
+            if (myTurn && k % 12 === 0) iaFloat(bug.x + iaRand(-12, 12), bug.y - 40, Math.random() < 0.5 ? '♪' : '♫', ia.lead ? '#7f5539' : '#e8590c', 0.95);
+            if (ia.lead && k >= 400) {
+              for (const x of [bug, o]) { endIA(x, 300, 600); x.state = 'move'; sayBubble(x, '♥', 90); ecoMood(x, 18); }
+              iaFloat((bug.x + o.x) / 2, (bug.y + o.y) / 2 - 46, '好听! 平手~', '#7f5539', 1.05);
+              ecoBond(bug, o);
+              return null;
+            }
+            return { angle: angleTo(bug, o), mult: 0, wobble: 0, turn: 0.2 };
+          }
+          case 'makeup': {
+            if (!o || o.dead) { endIA(bug); return null; }
+            const touch = (bodyR(bug) + bodyR(o)) * 0.95;
+            if (!ia.done) {
+              ia.t++;
+              if (--ia.walk <= 0) { endIA(bug); return null; }
+              if (distTo(bug, o) > touch) return { angle: angleTo(bug, o), mult: ecoMult(bug, 1.3), wobble: 0, turn: 0.2 };
+              ia.done = true;
+              ia.t = 60;
+              if (!(o.ia && o.ia.kind === 'makeup' && o.ia.done)) {
+                iaFloat((bug.x + o.x) / 2, (bug.y + o.y) / 2 - 44, '💗 和好啦', '#e64980', 1.05);
+                ecoHearts((bug.x + o.x) / 2, (bug.y + o.y) / 2 - 20, 4);
+                ecoBond(bug, o);
+              }
+              sayBubble(bug, '♥', 80);
+            }
+            return { angle: angleTo(bug, o), mult: 0, wobble: 0, turn: 0.2 };
+          }
+          case 'welcome': {
+            if (!o || o.dead) { endIA(bug); return null; }
+            const touch = (bodyR(bug) + bodyR(o)) * 1.05;
+            if (!ia.greeted) {
+              ia.t++;
+              if (--ia.walk <= 0) { endIA(bug); return null; }
+              if (distTo(bug, o) > touch) return { angle: angleTo(bug, o), mult: ecoMult(bug, 1.9), wobble: 0, turn: 0.2 };
+              ia.greeted = true;
+              ia.t = 50;
+              iaFloat((bug.x + o.x) / 2, (bug.y + o.y) / 2 - 40, ['欢迎!', '新朋友~', '你好呀'][Math.floor(Math.random() * 3)], '#f08c00', 0.95);
+              if (!o.ia) sayBubble(o, '♥', 80);
+              ecoBond(bug, o);
+            }
+            return { angle: angleTo(bug, o), mult: 0, wobble: 0, turn: 0.2 };
+          }
+          case 'role': {
+            ia.t++;
+            if (ia.ev !== ecoEvent) { endIA(bug, 120, 260); return null; }
+            const face = ia.fx != null ? Math.atan2(ia.fy - bug.y, ia.fx - bug.x) : null;
+            const s = ecoGo(bug, ia.x, ia.y, ia.arrive || 10, ia.want || 1.8, face);
+            ia.arrived = s.arrived;
+            return s;
+          }
+        }
+        return null;
+      }
+
+      // 一段生态互动到点结束
+      function ecoFinish(bug, ia) {
+        const o = ia.other;
+        if (ia.kind === 'eat' && ia.eating) {
+          const f = ia.food;
+          bug.hunger = 0;
+          ecoMood(bug, 15);
+          iaFloat(bug.x, bug.y - 36, ['好吃!', '嗝~', '真香', '饱啦'][Math.floor(Math.random() * 4)], '#2b8a3e', 0.85);
+          if (ia.shareWith && !ia.shareWith.dead) ecoBond(bug, ia.shareWith);
+          if (f && !f.gone) {
+            f.eaters = Math.max(0, (f.eaters || 1) - 1);
+            if (--f.uses <= 0) ecoRemoveFood(f);
+          }
+          endIA(bug, 200, 400);
+          sayBubble(bug, '♥', 70);
+          return;
+        }
+        if (ia.kind === 'comfort' && o && !o.dead) {
+          o.dizzy = 0;
+          o.comforter = null;
+          ecoMood(o, 20);
+          iaFloat(o.x, o.y - 40, '谢谢~', '#e64980', 0.85);
+          sayBubble(o, '♥', 80);
+          ecoBond(bug, o);
+        }
+        if (ia.kind === 'watch') ecoMood(bug, 4);
+        endIA(bug);
+      }
+
+      // ===== 稀有事件 =====
+      function ecoFreeOf(id) {
+        return bugs.filter(b => b.type.id === id && ecoFree(b) && !(b.ia && (b.ia.kind === 'chase' || b.ia.kind === 'flee')));
+      }
+      function ecoCast(b, role, x, y, extra = {}) {
+        const p = ecoClamp(x, y, 0);
+        startIA(b, 'role', null, 999999, { ev: ecoEvent, role, x: p.x, y: p.y, ...extra });
+        b.skill = null;
+      }
+      const ECO_EVENTS = {
+        concert: { name: '萤火虫音乐会', night: true, ok: () => ecoFreeOf('cricket').length >= 1 && ecoFreeOf('firefly').length >= 2, start: startConcert },
+        campfire: { name: '篝火晚会', night: true, ok: () => ecoFreeOf('dragon').length >= 1, start: startCampfire },
+        parade: { name: '五色瓢虫巡游', ok: () => ecoFreeOf('rainbow').length >= 1 && ecoCount(['ladybug', 'butterfly', 'bee']) >= 2, start: startParade },
+        befriend: { name: '小怪兽交朋友', ok: () => ecoFreeOf('monster').length >= 1 && bugs.some(b => b.type.pet && ecoIdle(b)), start: startBefriend },
+        antmove: { name: '蚂蚁搬家', ok: () => ecoFreeOf('ant').length >= 3, start: startAntMove }
+      };
+      function startEcoEvent(id, force = false) {
+        const spec = ECO_EVENTS[id];
+        if (!spec || ecoEvent || musicCheer) return false;
+        if (!force && spec.night && !ecoClock.night) return false;
+        if (!spec.ok()) return false;
+        ecoEvent = { id, name: spec.name, start: frameCount, dur: 600, cast: [], update: () => {}, end: () => {} };
+        spec.start(ecoEvent);
+        ecoNextEventAt = frameCount + ecoCfg.rareGapSec * 60 * iaRand(0.9, 1.4);
+        return true;
+      }
+      function endEcoEvent() {
+        const ev = ecoEvent;
+        if (!ev) return;
+        ecoEvent = null;
+        try { ev.end(); } catch (e) { console.warn(e); }
+        for (const b of bugs) {
+          if (b.ia && b.ia.ev === ev) { endIA(b, 160, 360); if (b.type.id === 'cricket') b.state = 'move'; }
+        }
+      }
+      function updateEcoEvent() {
+        const ev = ecoEvent;
+        if (!ev) return;
+        const t = frameCount - ev.start;
+        ev.update(t);
+        if (ecoEvent === ev && t >= ev.dur) endEcoEvent();
+      }
+
+      function startConcert(ev) {
+        const C = ecoCenter();
+        const singer = ecoFreeOf('cricket').sort((a, b) => distTo(a, C) - distTo(b, C))[0];
+        const flies = ecoFreeOf('firefly').sort((a, b) => distTo(a, singer) - distTo(b, singer)).slice(0, 5);
+        const P = ecoClamp((singer.x + C.x) / 2, (singer.y + C.y) / 2, 150);
+        ev.dur = 720;
+        ev.x = P.x; ev.y = P.y;
+        ev.cast = [singer, ...flies];
+        ev.critical = singer;
+        ecoCast(singer, 'stage', P.x, P.y, { fx: P.x, fy: P.y + 200 });
+        flies.forEach((f, i) => ecoCast(f, 'orbit', P.x, P.y, { ang: (i / flies.length) * Math.PI * 2, r: 90, want: 2.6, arrive: 6 }));
+        ecoSpotlight(P.x, P.y, { max: 9, radius: 190, frames: ev.dur, ev, exclude: ev.cast, words: ['♪', '好听!', '👏', '哇~', '安可!', '♫'] });
+        ev.update = (t) => {
+          for (const f of flies) {
+            if (f.ia?.ev !== ev) continue;
+            f.ia.ang += 0.022;
+            f.ia.x = P.x + Math.cos(f.ia.ang) * f.ia.r;
+            f.ia.y = P.y + Math.sin(f.ia.ang) * f.ia.r * 0.7;
+          }
+          if (singer.dead || singer.ia?.ev !== ev) { endEcoEvent(); return; }
+          if (distTo(singer, P) < 24) {
+            singer.state = 'sing';
+            singer.behaviorTimer = 30;
+            if (t % 12 === 0) iaFloat(P.x + iaRand(-30, 30), P.y - 46, Math.random() < 0.5 ? '♪' : '♫', CHEER_NOTE_COLORS[Math.floor(Math.random() * CHEER_NOTE_COLORS.length)], 1 + Math.random() * 0.3);
+          }
+          if (t === 90) iaFloat(P.x, P.y - 90, '🎻 萤火虫音乐会', '#7048e8', 1.3);
+        };
+        ev.end = () => {
+          if (!singer.dead) {
+            iaFloat(P.x, P.y - 80, '👏 安可! 安可!', '#d6336c', 1.2);
+            for (const f of flies) ecoBond(singer, f);
+            singer.state = 'move';
+          }
+          for (const b of bugs) if (b.ia?.ev === ev) ecoMood(b, 20);
+        };
+        showToast('🎻 萤火虫音乐会开始啦！蟋蟀主唱，萤火虫转圈伴舞～');
+        playPopSound(2);
+      }
+
+      function startCampfire(ev) {
+        const C = ecoCenter();
+        const dragon = ecoFreeOf('dragon')[0];
+        const F = ecoClamp((dragon.x + C.x) / 2, (dragon.y + C.y) / 2, 160);
+        const side = F.x - 120 > ecoBounds().left ? -1 : 1;
+        const D = { x: F.x + side * 120, y: F.y };
+        ev.dur = 840;
+        ev.fire = { x: F.x, y: F.y, lit: false, litAt: 0 };
+        ev.cast = [dragon];
+        ev.critical = dragon;
+        ecoCast(dragon, 'stage', D.x, D.y, { fx: F.x, fy: F.y, want: 1.6 });
+        sayBubble(dragon, '?', 80);
+        let moths = [];
+        ev.update = (t) => {
+          if (dragon.dead) { endEcoEvent(); return; }
+          dragon.behaviorTimer = 200;
+          dragon.state = 'move';
+          const fire = ev.fire;
+          if (!fire.lit) {
+            const ready = distTo(dragon, D) < 26 || t > 260;
+            if (ready) {
+              fire.breath = (fire.breath || 0) + 1;
+              const face = Math.cos(dragon.angle) < 0 ? -1 : 1;
+              const s = dragon.scale * 2 * stackSizeMult(dragon);
+              const mx = dragon.x + face * 21 * s, my = dragon.y - s;
+              const a = Math.atan2(F.y - my, F.x - mx);
+              for (let i = 0; i < 2; i++) {
+                const aa = a + (Math.random() - 0.5) * 0.3, sp = 6 + Math.random() * 3;
+                particles.push({ kind: 'fire', x: mx, y: my, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, size: 5 + Math.random() * 5, life: 1, decay: 0.045 });
+              }
+              if (fire.breath === 1) { sayBubble(dragon, '呼', 60); playSpraySound(); }
+              if (fire.breath >= 55) {
+                fire.lit = true;
+                fire.litAt = t;
+                ev.dur = Math.max(ev.dur, t + 600);
+                iaFloat(F.x, F.y - 70, '🔥 篝火晚会', '#e8590c', 1.3);
+                sayBubble(dragon, '♪', 200);
+                ecoSpotlight(F.x, F.y, { max: 10, radius: 135, range: 520, frames: ev.dur - t, ev, exclude: [dragon], words: ['暖和~', '♪', '好香', '嘿嘿', '暖暖的', '♥'] });
+                moths = ecoFreeOf('moth').filter(m => !m.ia).slice(0, 4);
+                moths.forEach((m, i) => ecoCast(m, 'orbit', F.x, F.y, { ang: i * 1.6, r: 62, want: 2.4, arrive: 6 }));
+                showToast('🔥 小火龙点起了篝火！大家围过来取暖啦～');
+              }
+            }
+          } else {
+            if (t % 3 === 0) particles.push({ kind: 'fire', x: F.x + iaRand(-10, 10), y: F.y - 6, vx: iaRand(-0.4, 0.4), vy: -1.6 - Math.random() * 1.2, size: 4 + Math.random() * 4, life: 1, decay: 0.04 });
+            if (t % 40 === 0) particles.push({ kind: 'star', x: F.x, y: F.y - 20, vx: iaRand(-1, 1), vy: -1.6, size: 2.5, life: 1, decay: 0.03, rot: 0, vrot: 0.2 });
+            for (const m of moths) {
+              if (m.ia?.ev !== ev) continue;
+              m.ia.ang += 0.04;
+              m.ia.x = F.x + Math.cos(m.ia.ang) * m.ia.r;
+              m.ia.y = F.y - 20 + Math.sin(m.ia.ang) * m.ia.r * 0.6;
+            }
+          }
+        };
+        ev.end = () => {
+          if (!dragon.dead) {
+            ecoMood(dragon, 30);
+            iaFloat(F.x, F.y - 60, '晚安~ 🔥', '#e8590c', 1);
+          }
+          for (const b of bugs) if (b.ia?.ev === ev) ecoMood(b, 20);
+        };
+        showToast('🐉 小火龙好像要做点什么…');
+      }
+
+      function startParade(ev) {
+        const leader = ecoFreeOf('rainbow')[0];
+        const fans = bugs
+          .filter(b => ['ladybug', 'butterfly', 'bee'].includes(b.type.id) && ecoFree(b) && b !== leader)
+          .sort((a, b) => distTo(a, leader) - distTo(b, leader)).slice(0, 6);
+        const C = ecoCenter(), B = ecoBounds();
+        const rx = Math.max(80, (B.right - B.left) * 0.33), ry = Math.max(60, (B.bottom - B.top) * 0.3);
+        const start = Math.atan2(leader.y - C.y, leader.x - C.x);
+        const pts = [];
+        for (let i = 0; i <= 8; i++) {
+          const a = start + (i / 8) * Math.PI * 2;
+          pts.push(ecoClamp(C.x + Math.cos(a) * rx, C.y + Math.sin(a) * ry, 0));
+        }
+        ev.dur = 1500;
+        ev.cast = [leader, ...fans];
+        ev.critical = leader;
+        let wp = 0;
+        ecoCast(leader, 'lead', pts[0].x, pts[0].y, { want: 1.5, arrive: 26 });
+        let prev = leader;
+        for (const f of fans) {
+          startIA(f, 'follow', prev, 999999, { ev });
+          sayBubble(f, '✨', 80);
+          prev = f;
+        }
+        ev.update = (t) => {
+          if (leader.dead || leader.ia?.ev !== ev) { endEcoEvent(); return; }
+          if (leader.ia.arrived) {
+            wp++;
+            if (wp >= pts.length) { endEcoEvent(); return; }
+            leader.ia.x = pts[wp].x; leader.ia.y = pts[wp].y;
+          }
+          if (t % 55 === 0 && t > 60) {
+            const f = ecoAddFood('flower', leader.x + iaRand(-20, 20), leader.y + iaRand(-20, 20), { life: 60 * 60, uses: 2 });
+            if (f) f.parade = true;
+          }
+          if (t % 30 === 0) iaFloat(leader.x, leader.y - 30, '✨', '#cc5de8', 0.8);
+        };
+        ev.end = () => {
+          if (!leader.dead) iaFloat(leader.x, leader.y - 46, '🌈 巡游结束~', '#cc5de8', 1.1);
+          for (const f of fans) { if (!f.dead) { ecoBond(leader, f); ecoMood(f, 15); } }
+        };
+        showToast('🌈 五色瓢虫带队巡游啦！走过的地方会开小花～');
+      }
+
+      function startBefriend(ev) {
+        const m = ecoFreeOf('monster')[0];
+        const P = ecoClamp((m.x + ecoCenter().x) / 2, (m.y + ecoCenter().y) / 2, 150);
+        ev.dur = 900;
+        ev.cast = [m];
+        ev.critical = m;
+        ecoCast(m, 'stage', P.x, P.y, { want: 1.2 });
+        let brave = null, hugAt = 0;
+        ev.update = (t) => {
+          if (m.dead) { endEcoEvent(); return; }
+          m.behaviorTimer = 200;
+          m.state = 'move';
+          if (t === 110) {
+            iaFloat(m.x, m.y - 60, '能…和我做朋友吗?', '#2b8a3e', 1.05);
+            sayBubble(m, '🌸', 400);
+            // 大家先吓一跳
+            for (const o of bugs) {
+              if (o === m || !ecoIdle(o) || o.type.rare || distTo(o, m) > 230) continue;
+              startIA(o, 'flee', m, 45, { src: m, mult: 1.3 });
+              sayBubble(o, '😳', 60);
+            }
+          }
+          if (t === 170) {
+            brave = bugs.filter(b => b.type.pet && (ecoIdle(b) || b.ia?.kind === 'flee') && !b.dead && b.scale >= 1)
+              .sort((a, b) => distTo(a, m) - distTo(b, m))[0] || null;
+            if (!brave) { iaFloat(m.x, m.y - 50, '呜…', '#7048e8', 1); ev.dur = t + 90; return; }
+            ev.cast.push(brave);
+            const side = brave.x < m.x ? -1 : 1;
+            ecoCast(brave, 'brave', m.x + side * (bodyR(m) + bodyR(brave)) * 0.8, m.y, { fx: m.x, fy: m.y, want: 0.9, arrive: 12 });
+            iaFloat(brave.x, brave.y - 50, '我…我来!', '#d6336c', 0.95);
+            ecoSpotlight(m.x, m.y, { max: 7, radius: 200, frames: 520, ev, exclude: [m, brave], words: ['…', '?', '😳', '加油!', '好勇敢'] });
+          }
+          if (brave && !hugAt && brave.ia?.ev === ev && brave.ia.arrived) {
+            hugAt = t;
+            ecoMakeBesties(m, brave, true);
+            ecoHearts((m.x + brave.x) / 2, (m.y + brave.y) / 2 - 30, 10);
+            iaFloat((m.x + brave.x) / 2, (m.y + brave.y) / 2 - 70, '🤗 抱抱!', '#e64980', 1.3);
+            sayBubble(m, '♥', 200);
+            sayBubble(brave, '♥', 200);
+            showToast(`👾 小怪兽交到朋友啦！${brave.type.name} 成了它的好朋友～`);
+            ev.dur = t + 170;
+            playPopSound(3);
+          }
+          if (brave && brave.dead) { ev.dur = Math.min(ev.dur, t + 30); }
+        };
+        ev.end = () => {
+          if (brave && !brave.dead && !m.dead) {
+            ecoMood(m, 40);
+            setTimeout(() => { if (!brave.dead && !m.dead && !brave.ia) startIA(brave, 'follow', m, 420); }, 50);
+          }
+        };
+        showToast('👾 小怪兽手里拿着一朵小花…');
+      }
+
+      function startAntMove(ev) {
+        const ants = ecoFreeOf('ant').slice(0, 8);
+        const spot = ecoRandomPoint(80);
+        const cookie = ecoAddFood('crumb', spot.x, spot.y, { big: true, uses: 1, life: 9999 * 60 });
+        if (!cookie) { ev.dur = 1; return; }
+        ev.dur = 2400;
+        ev.cast = ants;
+        ants.forEach((a, i) => {
+          const ang = (i / ants.length) * Math.PI * 2;
+          ecoCast(a, 'gather', cookie.x + Math.cos(ang) * 46, cookie.y + Math.sin(ang) * 34, { fx: cookie.x, fy: cookie.y, want: 2.2 });
+          sayBubble(a, '!', 80);
+        });
+        let carrying = false;
+        ev.update = (t) => {
+          if (cookie.gone) {
+            if (!ev.doneAt) ev.doneAt = t;
+            if (t - ev.doneAt > 30) endEcoEvent();
+            return;
+          }
+          if (!carrying) {
+            const live = ants.filter(a => !a.dead && a.ia?.ev === ev);
+            if (!live.length) { ecoRemoveFood(cookie); endEcoEvent(); return; }
+            const ready = live.filter(a => a.ia.arrived).length;
+            if (ready >= live.length || t > 420) {
+              carrying = true;
+              const leader = live.sort((a, b) => distTo(a, ecoNest()) - distTo(b, ecoNest()))[0];
+              ecoStartCarry(leader, cookie, ev);
+            }
+          }
+        };
+        ev.end = () => { if (!cookie.gone) ecoRemoveFood(cookie); };
+        iaFloat(spot.x, spot.y - 40, '🍪 好大一块饼干!', '#d9480f', 1.15);
+        showToast('🐜 发现一块大饼干！蚂蚁们集合搬家啦～');
+      }
+
+      // ===== 弹幕 =====
+      function ecoDanmaku(mode, user = '') {
+        if (!ecoCfg.enabled) return;
+        const who = user || '观众';
+        if (mode === 'feed') {
+          const C = ecoCenter();
+          ecoDropSnacks(3, C.x + iaRand(-150, 150), C.y + iaRand(-80, 80));
+          showToast(`🍓 ${who} 投喂了零食！小伙伴们快来吃～`);
+          playPopSound(2);
+        } else if (mode === 'sleep') {
+          if (!ecoClock.night) ecoSetNight(true, `🌙 ${who} 说晚安，小伙伴们去睡觉啦～`);
+        } else if (mode === 'wake') {
+          if (ecoClock.night) ecoSetNight(false, `☀️ ${who} 喊大家起床啦！`);
+        } else if (mode === 'pet') {
+          const pool = bugs.filter(b => !b.dead && b.scale >= 1 && !b.type.rare);
+          const b = pool.filter(x => x.type.pet).length ? pool.filter(x => x.type.pet) : pool;
+          const lucky = b[Math.floor(Math.random() * b.length)];
+          if (!lucky) return;
+          ecoMood(lucky, 30);
+          lucky.dizzy = 0;
+          ecoHearts(lucky.x, lucky.y - bodyR(lucky), 8);
+          sayBubble(lucky, '♥', 150);
+          iaFloat(lucky.x, lucky.y - bodyR(lucky) - 30, `${who} 摸摸了我~`, '#e64980', 0.95);
+          showToast(`🤗 ${who} 摸了摸 ${lucky.type.name}，它好开心！`);
+        } else if (mode === 'party') {
+          if (ecoEvent || musicCheer) { showToast('🎉 派对已经在进行中啦～'); return; }
+          const ids = Object.keys(ECO_EVENTS).filter(id => ECO_EVENTS[id].ok()).sort(() => Math.random() - 0.5);
+          if (ids.length && startEcoEvent(ids[0], true)) return;
+          // 没有能开的事件：大家两两玩起来
+          let n = 0;
+          const free = bugs.filter(b => ecoIdle(b) && !b.type.rare);
+          for (let i = 0; i + 1 < free.length && n < 6; i += 2, n++) ecoStartPlay(free[i], free[i + 1], { style: 'tag', label: '🎉 派对!' });
+          showToast(n ? `🎉 ${who} 开派对啦！大家一起玩～` : '🎉 先召唤几只小伙伴再开派对吧！');
+        }
+      }
+
+      // ===== 每帧更新 =====
+      function updateEcosystem() {
+        if (!ecoCfg.enabled) return;
+        // 白天黑夜
+        if (ecoCfg.dayNight) {
+          if (frameCount - ecoClock.start >= ecoClock.len) ecoSetNight(!ecoClock.night);
+        } else if (ecoClock.night) {
+          ecoSetNight(false);
+        }
+        if (musicCheer && ecoEvent) endEcoEvent();
+        updateEcoEvent();
+
+        if (frameCount % 15 === 0) {
+          for (const b of bugs) {
+            b.hunger = (b.hunger || 0) + 15;
+            if (b.newcomer && b.newcomer < frameCount) b.newcomer = 0;
+          }
+          // 零食：长出来、慢慢枯掉
+          if (bugs.length && frameCount >= ecoNextFoodAt) {
+            ecoNextFoodAt = frameCount + ecoCfg.foodGrowSec * 60 * iaRand(0.7, 1.3);
+            if (foods.filter(f => f.natural).length < ecoCfg.foodMax) {
+              const p = ecoRandomPoint(50);
+              ecoAddFood(ecoFoodKindFor(['flower', 'leaf']), p.x, p.y, { natural: true });
+            }
+          }
+          // 重新数一下每份零食有几只在吃（被技能/惊吓打断的不会一直占位）
+          for (const f of foods) f.eaters = 0;
+          for (const b of bugs) if (b.ia?.kind === 'eat' && b.ia.food && !b.ia.food.gone) b.ia.food.eaters++;
+          for (const f of foods.slice()) {
+            if (!f.carrier && !f.eaters && frameCount - f.born > f.life) ecoRemoveFood(f);
+          }
+        }
+        if (frameCount % 20 === 0) ecoNightPass();
+
+        if (frameCount % 60 === 0) {
+          // 心情慢慢回到平常
+          for (const b of bugs) {
+            const m = b.mood ?? 60;
+            b.mood = m + (m < 60 ? 1 : m > 60 ? -0.5 : 0);
+          }
+          const happy = bugs.filter(b => (b.mood ?? 0) > 85 && !b.ia && !b.dead);
+          if (happy.length && Math.random() < 0.5) sayBubble(happy[Math.floor(Math.random() * happy.length)], '♥', 80);
+          // 捣蛋小鬼偷吃零食
+          for (const g of bugs) {
+            if (g.type.id !== 'ghost' || g.dead || g.ghostAlpha < 0.5 || Math.random() > 0.3) continue;
+            const f = foods.find(x => !x.carrier && !x.big && distTo(g, x) < 220);
+            if (!f) continue;
+            for (const b of bugs) if (b.ia?.kind === 'eat' && b.ia.food === f) { endIA(b, 60, 160); sayBubble(b, '!?', 80); }
+            ecoRemoveFood(f);
+            sayBubble(g, '嘿', 90);
+            iaFloat(f.x, f.y - 30, '👻 偷吃!', '#7048e8', 0.95);
+          }
+          // 稀有事件
+          if (ecoCfg.rareEvents && !ecoEvent && !musicCheer && frameCount >= ecoNextEventAt && Math.random() < 0.4) {
+            const ids = Object.keys(ECO_EVENTS).filter(id => (!ECO_EVENTS[id].night || ecoClock.night) && ECO_EVENTS[id].ok());
+            if (ids.length) startEcoEvent(ids[Math.floor(Math.random() * ids.length)]);
+          }
+        }
+
+        // 睡着的飘 z
+        if (frameCount % 45 === 0) {
+          const sleepers = bugs.filter(b => b.ia?.kind === 'nap' && b.ia.asleep);
+          for (let i = 0; i < Math.min(3, sleepers.length); i++) {
+            const b = sleepers[Math.floor(Math.random() * sleepers.length)];
+            iaFloat(b.x + iaRand(8, 20), b.y - bodyR(b) - 6, Math.random() < 0.5 ? 'z' : 'Z', '#5c7cfa', 0.7 + Math.random() * 0.3);
+          }
+        }
+      }
+
+      // ===== 画零食、篝火、蚁窝、萤火虫的光（在小伙伴下面）=====
+      function drawFood(f) {
+        f.scale = Math.min(1, f.scale + 0.08);
+        const age = frameCount - f.born;
+        const fade = f.carrier ? 1 : Math.max(0, Math.min(1, (f.life - age) / 180));
+        if (fade <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(f.x, f.y + (f.carrier ? 0 : Math.sin(frameCount * 0.05 + f.rot * 9) * 1.2));
+        const s = f.scale * (f.big ? 2.4 : 1.55);
+        ctx.scale(s, s);
+        ctx.rotate(f.rot);
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 1.7;
+        ctx.lineJoin = ctx.lineCap = 'round';
+        if (f.kind === 'flower') {
+          ctx.fillStyle = f.color;
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * 5.5, Math.sin(a) * 5.5, 4.6, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+          }
+          ctx.fillStyle = '#ffe066';
+          ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (f.kind === 'leaf') {
+          ctx.fillStyle = f.color;
+          ctx.beginPath();
+          ctx.moveTo(-10, 0);
+          ctx.quadraticCurveTo(-2, -9, 10, 0);
+          ctx.quadraticCurveTo(-2, 9, -10, 0);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(7, 0); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-13, 2); ctx.stroke();
+        } else if (f.kind === 'crumb') {
+          ctx.fillStyle = f.color;
+          ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#6b3e26';
+          for (const [x, y] of [[-3, -2], [3, -3], [1, 3], [-3, 3], [4, 2]]) { ctx.beginPath(); ctx.arc(x, y, 1.2, 0, Math.PI * 2); ctx.fill(); }
+        } else {
+          ctx.fillStyle = f.color;
+          for (const [x, y] of [[-4, 2], [4, 2], [0, -4]]) { ctx.beginPath(); ctx.arc(x, y, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+          ctx.fillStyle = '#fff';
+          for (const [x, y] of [[-5, 1], [3, 1], [-1, -5]]) { ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill(); }
+          ctx.fillStyle = '#69db7c';
+          ctx.beginPath(); ctx.ellipse(1, -9, 3.5, 1.8, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      function drawEcoGround() {
+        if (!ecoCfg.enabled) return;
+        // 萤火虫的光：夜里更亮
+        for (const b of bugs) {
+          if (!ecoProf(b).glow || b.dead) continue;
+          const r = (ecoClock.night ? 46 : 22) * (1 + 0.12 * Math.sin(frameCount * 0.12 + b.wigglePhase0));
+          const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, r);
+          g.addColorStop(0, ecoClock.night ? 'rgba(255, 236, 120, 0.55)' : 'rgba(255, 236, 120, 0.22)');
+          g.addColorStop(1, 'rgba(255, 236, 120, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        // 蚁窝：有蚂蚁在搬东西时出现
+        if (bugs.some(b => b.ia?.kind === 'carry')) {
+          const n = ecoNest();
+          ctx.save();
+          ctx.translate(n.x, n.y);
+          ctx.fillStyle = '#c9a27a';
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(0, 0, 34, 18, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#5a3d2b';
+          ctx.beginPath(); ctx.ellipse(0, -6, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        // 篝火
+        const fire = ecoEvent?.id === 'campfire' && ecoEvent.fire;
+        if (fire) {
+          ctx.save();
+          ctx.translate(fire.x, fire.y);
+          if (fire.lit) {
+            const glow = ctx.createRadialGradient(0, -6, 4, 0, -6, 110);
+            glow.addColorStop(0, 'rgba(255, 190, 90, 0.42)');
+            glow.addColorStop(1, 'rgba(255, 190, 90, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath(); ctx.arc(0, -6, 110, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 2;
+          ctx.fillStyle = '#9c6644';
+          for (const rot of [-0.35, 0.35]) {
+            ctx.save(); ctx.rotate(rot);
+            ctx.beginPath(); ctx.roundRect(-24, -5, 48, 10, 5); ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          if (fire.lit) {
+            const fl = 1 + Math.sin(frameCount * 0.4) * 0.1;
+            ctx.fillStyle = '#ff922b';
+            ctx.beginPath();
+            ctx.moveTo(-14, -2);
+            ctx.quadraticCurveTo(-16, -22 * fl, 0, -40 * fl);
+            ctx.quadraticCurveTo(16, -22 * fl, 14, -2);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ffe066';
+            ctx.beginPath();
+            ctx.moveTo(-7, -3);
+            ctx.quadraticCurveTo(-8, -14 * fl, 0, -25 * fl);
+            ctx.quadraticCurveTo(8, -14 * fl, 7, -3);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+        }
+        for (const f of foods) if (!f.carrier) drawFood(f);
+      }
+      // ===== 画在小伙伴上面：扛着的饼干、太阳/月亮 =====
+      function drawEcoOverlay() {
+        if (!ecoCfg.enabled) return;
+        for (const f of foods) if (f.carrier) drawFood(f);
+        if (!ecoCfg.dayNight || !ecoCfg.showClock) return;
+        const x = width - 46, y = hudHeight + 46, r = 17;
+        const prog = Math.min(1, (frameCount - ecoClock.start) / ecoClock.len);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#2b2a29';
+        ctx.fillStyle = ecoClock.night ? '#3b3a6b' : '#fff7d6';
+        ctx.beginPath(); ctx.arc(0, 0, r + 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = ecoClock.night ? '#ffe8a3' : '#ff922b';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, r + 2, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 1.8;
+        if (ecoClock.night) {
+          ctx.fillStyle = '#ffe8a3';
+          ctx.beginPath(); ctx.arc(-1, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#3b3a6b';
+          ctx.beginPath(); ctx.arc(4, -3, 8.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff';
+          for (const [sx, sy] of [[8, 7], [-9, -9]]) { ctx.beginPath(); ctx.arc(sx, sy, 1.4 + 0.6 * Math.sin(frameCount * 0.1 + sx), 0, Math.PI * 2); ctx.fill(); }
+        } else {
+          ctx.fillStyle = '#ffd43b';
+          ctx.save(); ctx.rotate(frameCount * 0.01);
+          for (let k = 0; k < 8; k++) {
+            ctx.rotate(Math.PI / 4);
+            ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, -14); ctx.stroke();
+          }
+          ctx.restore();
+          ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // 软碰撞：别叠在一起（小鬼能穿过去，飞虫和爬虫互不挡路）
@@ -2557,7 +3965,7 @@
         if (!spec) return;
         // 手动演示时先收起上一个效果，方便单独看清。
         if (manual) for (const b of bugs) b.skill = null;
-        const friends = bugs.filter(b => b !== owner && b.type.pet && !b.skill && !b.dead);
+        const friends = bugs.filter(b => b !== owner && b.type.pet && !b.skill && !b.dead && !ecoBusy(b));
         const needHelp = b => b.dizzy > 0 || b.ia?.kind === 'flee' || b.burnt > 0;
         friends.sort((a, b) => {
           const prioritize = id === 'berryBun' || id === 'peachAxolotl';
@@ -2573,7 +3981,7 @@
         for (const b of team) {
           b.skill = cast;
           b.socialCd = SKILL_FRAMES + 20;
-          if (b.ia && ['greet', 'follow', 'fan', 'argue', 'leave'].includes(b.ia.kind)) endIA(b);
+          if (b.ia && ['greet', 'follow', 'fan', 'argue', 'leave', ...ECO_SOFT_KINDS].includes(b.ia.kind)) endIA(b);
           if (id === 'bubbleSeal' || id === 'peachAxolotl') {
             if (b.ia?.kind === 'flee') endIA(b);
             b.dizzy = 0;
@@ -2595,10 +4003,11 @@
           const c = b.skill;
           if (c && (c.owner.dead || skillProgress(c) >= 1)) b.skill = null;
           if (b.skill || b.scale < 1 || b.skillReady > frameCount) continue;
+          if (ecoBusy(b)) continue; // 正在玩耍、睡觉、演出的萌宠先不放技能
           if (!ready || b.skillReady < ready.skillReady) ready = b;
         }
         // 统一错开开场时间。即使一次收到几十张票，也只让一两只同时领演。
-        if (ready && frameCount >= nextSkillAt && !musicCheer) castPetSkill(ready);
+        if (ready && frameCount >= nextSkillAt && !musicCheer && !ecoEvent) castPetSkill(ready);
       }
 
       function resetPetMotion(b) {
@@ -2925,6 +4334,7 @@
 
       // 小火龙：找附近的虫子转过去喷火
       function updateDragon(bug) {
+        if (bug.ia?.kind === 'role') return 0; // 篝火晚会里负责点火，不喷人
         const st = bug.state;
         if (st === 'breathe') {
           const t = bug.fireTarget;
@@ -9163,6 +10573,9 @@
           if (s.alpha <= 0) splats.splice(i, 1);
         }
 
+        // 小镇生态：零食、篝火、萤火虫的光（画在小伙伴下面）
+        drawEcoGround();
+
         // 更新并绘制虫子
         const marginLeft = 28;
         const marginRight = width - 28;
@@ -9170,6 +10583,7 @@
         const marginBottom = height - dockHeight - 30;
 
         updateBugInteractions();
+        updateEcosystem();
         updatePetSkills();
         updateMusicCheer();
 
@@ -9310,7 +10724,7 @@
             if (!bug.ia && frameCount % 10 === 0) {
               let light = null, best = 280;
               for (const o of bugs) {
-                if (o.type.id !== 'golden' || o.dead) continue;
+                if (o.dead || !(o.type.id === 'golden' || (o.type.id === 'firefly' && ecoClock.night && ecoCfg.enabled))) continue;
                 const d = distTo(bug, o);
                 if (d < best) { best = d; light = o; }
               }
@@ -9491,6 +10905,9 @@
           if (cheerLift) bug.y += cheerLift;
           if (bug.mergeFlash > 0) bug.mergeFlash = Math.max(0, bug.mergeFlash - 0.04);
         }
+
+        // 扛着的饼干、太阳/月亮
+        drawEcoOverlay();
 
         // 更新并绘制大航海战舰与加农炮弹
         updateShipsAndCannons();
@@ -10013,6 +11430,11 @@
             try {
               const msg = JSON.parse(evt.data);
               // 船主人送了灯牌以外的礼物：自己的船也开炮
+              if (msg.type === 'eco') {
+                // 弹幕关键词：投喂 / 晚安 / 早安 / 摸摸 / 开派对
+                ecoDanmaku(msg.mode, msg.user || '');
+                return;
+              }
               if (msg.type === 'music_cheer') {
                 // 电脑在放音乐（程序识别到并抽中了概率）：小伙伴们排队 / 围圈欢呼
                 startMusicCheer(msg.mode);
@@ -10024,6 +11446,7 @@
               } else if (msg.type === 'summon_bug') {
                 const total = msg.count || 1;
                 const res = summonBugs(total, { silent: !!msg.user });
+                if (msg.user) ecoGiftDrop();
                 if (msg.user) {
                   if (res.merged === 0) {
                     showToast(`🐾 ${msg.user} 送出「${msg.gift || '礼物'}」，召唤了 ${total} 只小伙伴！`);
@@ -10078,6 +11501,101 @@
         }
 
         connect();
+      }
+
+      // ============================
+      // 小镇生态：读取 config.json 里的设置 + 调试面板「生态图鉴」
+      // ============================
+      if (location.protocol.startsWith('http')) {
+        fetch('/api/eco').then(r => r.ok ? r.json() : null).then(applyEcoConfig).catch(() => {});
+      }
+      function ecoSpawnIds(ids) {
+        const out = [];
+        const C = ecoCenter();
+        for (const id of ids) {
+          const used = new Set(out);
+          let b = bugs.find(x => x.type.id === id && !used.has(x) && !x.dead && ecoFree(x));
+          if (!b) {
+            if (!spawnBug(C.x + iaRand(-160, 160), C.y + iaRand(-90, 90), id)) { showToast('场上满啦，先清场再试吧！'); return null; }
+            b = bugs[bugs.length - 1];
+            b.scale = 1;
+          }
+          if (b.ia && !['duel'].includes(b.ia.kind)) b.ia = null;
+          b.skill = null;
+          b.socialCd = 0;
+          out.push(b);
+        }
+        updateHUD();
+        return out;
+      }
+      // 把两只放到屏幕中间附近，方便看
+      function ecoPlace(list, gap = 150) {
+        const C = ecoCenter();
+        list.forEach((b, i) => {
+          const p = ecoClamp(C.x + (i - (list.length - 1) / 2) * gap, C.y + iaRand(-20, 20), 0);
+          b.x = p.x; b.y = p.y; b.trail = [];
+        });
+      }
+      const petId = (doodle, pixel) => activePets.some(t => t.id === pixel) ? pixel : doodle;
+      const ECO_DEMOS = [
+        { name: '🍓 投喂零食', tip: '撒一把零食，饿了的会过来吃', run: () => ecoDanmaku('feed', '调试') },
+        { name: '🌙 天黑', tip: '大家挤一起睡觉，萤火虫亮起来', run: () => ecoSetNight(true) },
+        { name: '☀️ 天亮', tip: '睡着的都醒来伸懒腰', run: () => ecoSetNight(false) },
+        { name: '💞 结成好朋友', tip: '两只直接成为好朋友', run: () => { const l = ecoSpawnIds(['bee', 'butterfly']); if (l) { ecoPlace(l, 90); ecoMakeBesties(l[0], l[1]); } } },
+        { name: '⚽ 小狗玩球', tip: '狗狗把西瓜虫当球拱着玩', run: () => { const l = ecoSpawnIds([petId('daisyPup', 'citrusFox'), 'pillbug']); if (l) { ecoPlace(l, 120); ecoStartPlay(l[0], l[1], ecoRel(l[0], l[1])); } } },
+        { name: '🦋 猫扑蝴蝶', tip: '猫咪扑来扑去就是扑不到', run: () => { const l = ecoSpawnIds([petId('bellCat', 'spellCat'), 'butterfly']); if (l) { ecoPlace(l, 120); ecoStartPlay(l[0], l[1], ecoRel(l[0], l[1])); } } },
+        { name: '🏃 你追我赶', tip: '抓到了就换人追', run: () => { const l = ecoSpawnIds([petId('daisyPup', 'citrusFox'), petId('berryBun', 'lotusFrog')]); if (l) { ecoPlace(l, 120); ecoStartPlay(l[0], l[1], { style: 'tag', label: '来追我呀' }); } } },
+        { name: '💢 猫狗拌嘴', tip: '吵两句，扭头，又和好', run: () => { const l = ecoSpawnIds([petId('daisyPup', 'citrusFox'), petId('bellCat', 'spellCat')]); if (l) { ecoPlace(l, 110); startIA(l[0], 'argue', l[1], 70, { lead: true, mend: true }); startIA(l[1], 'argue', l[0], 70, { lead: false, mend: true }); iaFloat((l[0].x + l[1].x) / 2, l[0].y - 40, '猫狗拌嘴', '#e03131', 0.95); } } },
+        { name: '🎶 蟋蟀对唱', tip: '两只蟋蟀轮流唱，旁边有人围观', run: () => { const l = ecoSpawnIds(['cricket', 'cricket', 'ladybug', 'ant', 'grasshopper']); if (l) { ecoPlace(l.slice(0, 2), 160); startIA(l[0], 'sing', l[1], 9999, { lead: true, k: 0, phase: 'approach', walk: 300 }); startIA(l[1], 'sing', l[0], 9999, { lead: false, phase: 'approach' }); } } },
+        { name: '😳 害羞躲起来', tip: '大块头靠近，怕生的缩壳/躲朋友身后', run: () => { const l = ecoSpawnIds(['snail', 'pillbug', petId('peachAxolotl', 'cloudRam'), petId('berryBun', 'lotusFrog'), 'rhino']); if (l) { ecoPlace(l.slice(0, 4), 110); const r = l[4]; const C = ecoCenter(); r.x = C.x; r.y = C.y + 110; for (const b of l.slice(0, 3)) ecoStartShy(b, r); } } },
+        { name: '🤗 安慰朋友', tip: '朋友晕乎乎时过去拍拍', run: () => { const l = ecoSpawnIds(['bee', 'butterfly']); if (l) { ecoPlace(l, 200); l[1].dizzy = 1; l[1].comforter = l[0]; startIA(l[0], 'comfort', l[1], 9999, { walk: 300, arrived: false }); } } },
+        { name: '⚔️ 围观决斗', tip: '独角仙决斗，大家围过来喊加油', run: () => { const l = ecoSpawnIds(['rhino', 'rhino', 'ladybug', 'ant', 'grasshopper', 'bee', petId('daisyPup', 'citrusFox')]); if (l) { ecoPlace(l.slice(0, 2), 260); for (const b of l.slice(2)) { const p = ecoRandomPoint(); b.x = (b.x + p.x) / 2; b.y = (b.y + p.y) / 2; } for (const r of l.slice(0, 2)) r.duelReadyAt = 0; } } },
+        { name: '🐜 蚂蚁搬饼干', tip: '蚂蚁排队把饼干扛回家', run: () => { const l = ecoSpawnIds(['ant', 'ant', 'ant']); if (l) { ecoPlace(l, 60); const f = ecoAddFood('crumb', l[0].x + 70, l[0].y); if (f) ecoStartCarry(l[0], f); } } },
+        { name: '👋 欢迎新朋友', tip: '新来的会被同类迎上去打招呼', run: () => { const l = ecoSpawnIds(['ladybug', 'ladybug']); if (l) { ecoPlace(l, 60); const C = ecoCenter(); if (spawnBug(C.x + 230, C.y, 'ladybug')) { const n = bugs[bugs.length - 1]; n.scale = 1; n.welcomed = true; for (const b of l) startIA(b, 'welcome', n, 9999, { walk: 300, greeted: false }); } updateHUD(); } } },
+        { name: '🎻 萤火虫音乐会', tip: '稀有事件：蟋蟀唱，萤火虫转圈', run: () => { if (ecoEvent) endEcoEvent(); if (ecoSpawnIds(['cricket', 'firefly', 'firefly', 'firefly', 'moth', 'ladybug', 'bee'])) { ecoSetNight(true); startEcoEvent('concert', true); } } },
+        { name: '🔥 篝火晚会', tip: '稀有事件：小火龙点火，大家取暖', run: () => { if (ecoEvent) endEcoEvent(); if (ecoSpawnIds(['dragon', 'moth', 'moth', 'ladybug', 'ant', 'bee', petId('berryBun', 'lotusFrog')])) { ecoSetNight(true); startEcoEvent('campfire', true); } } },
+        { name: '🌈 五色瓢虫巡游', tip: '稀有事件：带队巡游，路上开花', run: () => { if (ecoEvent) endEcoEvent(); if (ecoSpawnIds(['rainbow', 'ladybug', 'ladybug', 'butterfly', 'bee'])) startEcoEvent('parade', true); } },
+        { name: '👾 小怪兽交朋友', tip: '稀有事件：勇敢的萌宠上前抱抱', run: () => { if (ecoEvent) endEcoEvent(); if (ecoSpawnIds(['monster', petId('daisyPup', 'citrusFox'), 'ladybug', 'ant'])) startEcoEvent('befriend', true); } },
+        { name: '🍪 蚂蚁搬家', tip: '稀有事件：大饼干全队一起扛', run: () => { if (ecoEvent) endEcoEvent(); if (ecoSpawnIds(['ant', 'ant', 'ant', 'ant', 'ant'])) startEcoEvent('antmove', true); } },
+        { name: '🎉 弹幕开派对', tip: '随机开一个能开的稀有事件', run: () => ecoDanmaku('party', '调试') },
+        { name: '🤗 弹幕摸摸', tip: '随机一只开心冒爱心', run: () => ecoDanmaku('pet', '调试') }
+      ];
+      if (isDebugMode) {
+        window.debugEco = (name) => {
+          const d = ECO_DEMOS.find(x => x.name.includes(name));
+          if (d) d.run();
+          return ECO_DEMOS.map(x => x.name);
+        };
+        window.ecoState = () => ({ night: ecoClock.night, foods: foods.length, event: ecoEvent?.id || null, besties: bugs.filter(b => b.bestie).length, kinds: bugs.map(b => b.ia?.kind || '').filter(Boolean) });
+        const openEco = document.getElementById('openEco');
+        const book = document.getElementById('ecoBook');
+        openEco.hidden = false;
+        openEco.addEventListener('click', () => {
+          const list = document.getElementById('ecoList');
+          list.replaceChildren();
+          for (const d of ECO_DEMOS) {
+            const b = document.createElement('button');
+            const t = document.createElement('small');
+            b.textContent = d.name;
+            t.textContent = d.tip;
+            b.append(t);
+            b.addEventListener('click', () => { book.close(); d.run(); playPopSound(1); });
+            list.append(b);
+          }
+          const rel = document.getElementById('ecoRelList');
+          rel.replaceChildren();
+          const nameOf = (id) => (BUG_TYPES.find(t => t.id === id) || DOODLE_TYPES.find(t => t.id === id) || PIXEL_TYPES.find(t => t.id === id))?.name || id;
+          const icon = { friend: '💞', play: '⚽', rival: '💢', sing: '🎶' };
+          for (const [a, b, r, label] of ECO_RELATIONS) {
+            const pa = DOODLE_TYPES.concat(PIXEL_TYPES).find(t => t.id === a), pb = DOODLE_TYPES.concat(PIXEL_TYPES).find(t => t.id === b);
+            if ((pa && !activePets.includes(pa)) || (pb && !activePets.includes(pb))) continue;
+            const s = document.createElement('span');
+            s.textContent = `${icon[r]} ${nameOf(a)} × ${nameOf(b)}：${label}`;
+            rel.append(s);
+          }
+          book.showModal();
+        });
+        document.getElementById('closeEco').addEventListener('click', () => book.close());
       }
 
       connectLiveWebSocket();
