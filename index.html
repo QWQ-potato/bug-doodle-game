@@ -1585,9 +1585,10 @@
         }
         bugs.push(bug);
         ecoOnSpawn(bug);
+        xmasOnSpawn(bug);
 
-        // 召唤铅笔烟雾粒子
-        for (let i = 0; i < 8; i++) {
+        // 召唤铅笔烟雾粒子（圣诞节从礼物盒里出来，就不冒烟了）
+        for (let i = 0; i < (bug.xmasHold ? 0 : 8); i++) {
           const a = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
           const spd = 1.5 + Math.random() * 2.5;
           particles.push({
@@ -2341,6 +2342,7 @@
         }
         ecoClock.len = (ecoClock.night ? ecoCfg.nightSec : ecoCfg.daySec) * 60;
         if (!ecoCfg.enabled) ecoReset();
+        if (typeof c.christmas === 'string') xmasSetMode(c.christmas);
       }
 
       // diet 爱吃什么（flower 小花 / leaf 嫩叶 / crumb 饼干屑 / berry 小莓果）
@@ -3544,7 +3546,9 @@
         ctx.strokeStyle = '#2b2a29';
         ctx.lineWidth = 1.7;
         ctx.lineJoin = ctx.lineCap = 'round';
-        if (f.kind === 'flower') {
+        if (xmas.on) {
+          drawXmasFood(f);
+        } else if (f.kind === 'flower') {
           ctx.fillStyle = f.color;
           for (let k = 0; k < 5; k++) {
             const a = (k / 5) * Math.PI * 2;
@@ -10508,6 +10512,955 @@
       }
 
       // ============================
+      // 圣诞节特别版：只在 12 月 25 日当天自动打开（按运行这台电脑的本地时间，0 点开、第二天 0 点关）
+      //   预览：网址后面加 ?xmas=1（任何一天都能看）；?xmas=0 强制关
+      //   config.json 的 rules 里 "christmas": "auto"（默认，只在圣诞节当天）| "on" | "off"
+      //   画面上不出现任何文字：下雪、彩灯、圣诞树、雪人、圣诞帽 / 鹿角、礼物盒出生、圣诞零食、圣诞老人雪橇
+      // ============================
+      const xmasParam = urlParams.get('xmas');
+      const xmas = {
+        mode: xmasParam === '1' ? 'on' : xmasParam === '0' ? 'off' : 'auto',
+        on: false,
+        checkedAt: -99999,
+        flakes: [],
+        presents: [],     // 正在落地 / 拆开的出生礼物盒
+        drops: [],        // 雪橇上掉下来的小礼物
+        sleigh: null,
+        nextSleighAt: 0,
+        showStart: -99999, // 彩灯跑马灯
+        nextShowAt: 0,
+        lastJingle: -99999,
+        driftSeed: Math.random() * 1000
+      };
+      const XMAS_COLORS = ['#e03131', '#2f9e44', '#1c7ed6', '#f59f00', '#d6336c', '#7048e8'];
+      const XMAS_BULBS = ['#ff6b6b', '#ffd43b', '#69db7c', '#74c0fc', '#f783ac'];
+
+      function isChristmasDay(d = new Date()) {
+        return d.getMonth() === 11 && d.getDate() === 25;
+      }
+      function xmasSetMode(m) {
+        if (xmasParam === '1' || xmasParam === '0') return; // 网址参数优先
+        xmas.mode = m === 'on' || m === 'off' ? m : 'auto';
+        xmasRefresh();
+      }
+      function xmasRefresh() {
+        const want = xmas.mode === 'on' || (xmas.mode === 'auto' && isChristmasDay());
+        if (want === xmas.on) return;
+        xmas.on = want;
+        if (want) xmasStart(); else xmasStop();
+      }
+      function xmasStart() {
+        xmas.flakes = [];
+        const n = xmasFlakeCount();
+        for (let i = 0; i < n; i++) xmas.flakes.push(xmasNewFlake(true));
+        xmas.sleigh = null;
+        xmas.drops = [];
+        xmas.nextSleighAt = frameCount + 60 * 25;
+        xmas.nextShowAt = frameCount + 60 * 8;
+      }
+      function xmasStop() {
+        for (const p of xmas.presents) if (p.bug) p.bug.xmasHold = 0;
+        xmas.presents = [];
+        xmas.flakes = [];
+        xmas.drops = [];
+        xmas.sleigh = null;
+      }
+      function xmasFlakeCount() {
+        return Math.round(Math.max(50, Math.min(140, (width * height) / 15000)));
+      }
+      function xmasNewFlake(anywhere = false, burst = false) {
+        const doodle = Math.random() < (burst ? 0.55 : 0.28);
+        return {
+          x: Math.random() * width,
+          y: anywhere ? Math.random() * height : -12 - Math.random() * 40,
+          r: doodle ? 5 + Math.random() * 4 : 2 + Math.random() * 3,
+          vy: 0.45 + Math.random() * 0.9,
+          sway: Math.random() * Math.PI * 2,
+          swaySpd: 0.012 + Math.random() * 0.02,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.02,
+          doodle,
+          burst,
+          alpha: 0.7 + Math.random() * 0.3
+        };
+      }
+      function xmasGround() {
+        return height - dockHeight - 4;
+      }
+      function xmasScale() {
+        return Math.max(0.75, Math.min(1.3, height / 920));
+      }
+      function xmasTreePos() {
+        const s = xmasScale();
+        return { x: width - 120 * s, y: xmasGround() - 8 * s, s };
+      }
+      function xmasSnowmanPos() {
+        const s = xmasScale();
+        return { x: width - 262 * s, y: xmasGround() - 10 * s, s };
+      }
+
+      // ---------- 声音：雪橇来时一小段铃铛（Jingle Bells 旋律，1857 年的老歌）----------
+      function playJingle() {
+        if (frameCount - xmas.lastJingle < 60 * 8) return;
+        xmas.lastJingle = frameCount;
+        const ac = ensureAudio();
+        if (!ac) return;
+        const notes = [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659];
+        let t = ac.currentTime + 0.02;
+        for (const f of notes) {
+          if (f) {
+            for (const [mult, vol] of [[1, 0.07], [2.76, 0.025], [5.4, 0.012]]) {
+              const o = ac.createOscillator();
+              const g = ac.createGain();
+              o.type = 'sine';
+              o.frequency.setValueAtTime(f * mult, t);
+              g.gain.setValueAtTime(vol, t);
+              g.gain.exponentialRampToValueAtTime(0.0008, t + 0.32);
+              o.connect(g).connect(ac.destination);
+              o.start(t);
+              o.stop(t + 0.34);
+            }
+          }
+          t += 0.14;
+        }
+      }
+
+      // ---------- 伙伴出生：从天上掉下一个礼物盒，抖两下，盖子弹开蹦出来 ----------
+      const XMAS_POP_AT = 36;
+      function xmasOnSpawn(bug) {
+        if (!xmas.on || xmas.presents.length >= 36) return;
+        const delay = Math.floor(Math.random() * 14);
+        bug.xmasHold = frameCount + delay + XMAS_POP_AT;
+        xmas.presents.push({
+          bug, t0: frameCount + delay,
+          box: XMAS_COLORS[Math.floor(Math.random() * XMAS_COLORS.length)],
+          ribbon: Math.random() < 0.5 ? '#ffe066' : '#ffffff',
+          size: bug.type.pet ? 1.25 : 1,
+          popped: false, lid: null
+        });
+      }
+      function xmasConfetti(x, y, n = 14) {
+        for (let i = 0; i < n; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+          const sp = 2.5 + Math.random() * 4;
+          particles.push({
+            kind: Math.random() < 0.3 ? 'star' : 'line', x, y,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, size: 4 + Math.random() * 4,
+            life: 1, decay: 0.028 + Math.random() * 0.02,
+            color: XMAS_BULBS[Math.floor(Math.random() * XMAS_BULBS.length)],
+            rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 0.3
+          });
+        }
+      }
+      // parts: 'all' 整个 | 'body' 只画盒身 | 'lid' 只画盖子（原点在盖子底边中心）
+      function drawPresentBox(w, h, box, ribbon, parts = 'all') {
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        if (parts !== 'lid') {
+          ctx.fillStyle = box;
+          ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, 3); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = ribbon;
+          ctx.beginPath(); ctx.rect(-w * 0.09, -h, w * 0.18, h); ctx.fill(); ctx.stroke();
+        }
+        if (parts === 'body') return;
+        // 盖子 + 蝴蝶结
+        ctx.save();
+        if (parts !== 'lid') ctx.translate(0, -h);
+        ctx.fillStyle = box;
+        ctx.beginPath(); ctx.roundRect(-w / 2 - 3, -h * 0.28, w + 6, h * 0.28, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ribbon;
+        ctx.beginPath(); ctx.rect(-w * 0.09, -h * 0.28, w * 0.18, h * 0.28); ctx.fill(); ctx.stroke();
+        const k = w * 0.2;
+        ctx.beginPath(); ctx.ellipse(-k, -h * 0.28 - k * 0.45, k, k * 0.55, -0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(k, -h * 0.28 - k * 0.45, k, k * 0.55, 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -h * 0.28 - 2, k * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      function xmasUpdatePresents() {
+        for (let i = xmas.presents.length - 1; i >= 0; i--) {
+          const p = xmas.presents[i];
+          const t = frameCount - p.t0;
+          const alive = p.bug && bugs.includes(p.bug);
+          if (t < 0) continue;
+          if (!p.popped && (t >= XMAS_POP_AT || !alive)) {
+            p.popped = true;
+            p.x = p.bug.x; p.y = p.bug.y;
+            if (alive) {
+              p.bug.xmasHold = 0;
+              p.bug.scale = 0.15;
+            }
+            xmasConfetti(p.x, p.y - 20 * p.size);
+            p.lid = { x: 0, y: 0, vx: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 1.5), vy: -6.5, rot: 0, vrot: (Math.random() - 0.5) * 0.4 };
+          }
+          if (p.popped) {
+            p.lid.x += p.lid.vx; p.lid.y += p.lid.vy; p.lid.vy += 0.42; p.lid.rot += p.lid.vrot;
+            if (t > XMAS_POP_AT + 40) xmas.presents.splice(i, 1);
+          }
+        }
+      }
+      function xmasDrawPresents() {
+        for (const p of xmas.presents) {
+          const t = frameCount - p.t0;
+          if (t < 0) continue;
+          const x = p.popped ? p.x : p.bug.x;
+          const y = p.popped ? p.y : p.bug.y;
+          const S = p.size;
+          const w = 34 * S, h = 26 * S;
+          ctx.save();
+          let dy = 0, sx = 1, sy = 1, rot = 0, alpha = 1;
+          if (t < 14) {
+            const k = t / 14;
+            dy = -150 * (1 - k * k);
+            rot = (1 - k) * 0.3;
+          } else if (t < 22) {
+            const k = (t - 14) / 8;
+            const sq = Math.sin(k * Math.PI) * 0.18;
+            sx = 1 + sq; sy = 1 - sq;
+          } else if (!p.popped) {
+            rot = Math.sin((t - 22) * 0.9) * 0.14;
+          } else {
+            const k = (t - XMAS_POP_AT) / 40;
+            alpha = Math.max(0, 1 - k * 1.4);
+            sy = 1 - k * 0.6;
+          }
+          ctx.globalAlpha = alpha;
+          ctx.translate(x, y + h * 0.5 + dy);
+          // 地上的小影子
+          if (t >= 6) {
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.18;
+            ctx.fillStyle = '#2b2a29';
+            ctx.beginPath(); ctx.ellipse(0, 2 - dy, w * 0.6, 5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          ctx.rotate(rot);
+          ctx.scale(sx, sy);
+          if (p.popped) {
+            drawPresentBox(w, h, p.box, p.ribbon, 'body');
+            ctx.restore();
+            // 飞走的盖子
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - (t - XMAS_POP_AT) / 40);
+            ctx.translate(x + p.lid.x, y - h * 0.5 + p.lid.y);
+            ctx.rotate(p.lid.rot);
+            drawPresentBox(w, h, p.box, p.ribbon, 'lid');
+            ctx.restore();
+            continue;
+          }
+          drawPresentBox(w, h, p.box, p.ribbon);
+          ctx.restore();
+        }
+      }
+
+      // ---------- 每只伙伴的圣诞装扮：大多数戴圣诞帽，有的戴鹿角，有的头顶蝴蝶结 ----------
+      // 俯视画的虫子：头在身体前方（单位是放大前的像素）
+      const XMAS_HEAD_FWD = {
+        snail: 14, caterpillar: 17, rhino: 12, ladybug: 11, golden: 11, rainbow: 11, grasshopper: 12,
+        butterfly: 8, spider: 7, ant: 12, bee: 10, mosquito: 7, cockroach: 12, dragonfly: 11,
+        chameleon: 15, firefly: 10, pillbug: 12, mantis: 15, cricket: 12, moth: 9
+      };
+      // 正立画的角色：头顶在哪（face 方向为正）
+      const XMAS_HEAD_UP = {
+        ghost: [0, -15], monster: [2, -17], dragon: [12, -13]
+      };
+      function xmasOutfitOf(bug) {
+        if (!bug.xmasOutfit) {
+          const r = Math.random();
+          bug.xmasOutfit = bug.type.rare ? 'hat' : r < 0.7 ? 'hat' : r < 0.87 ? 'antler' : 'bow';
+        }
+        return bug.xmasOutfit;
+      }
+      function drawSantaHat(face, sway) {
+        // 原点在帽檐中心，向上画
+        const tipX = -face * (8 + sway * 1.5), tipY = -12.5 + Math.abs(sway) * 0.8;
+        ctx.fillStyle = '#e03131';
+        ctx.beginPath();
+        ctx.moveTo(-6.8, -1.5);
+        ctx.quadraticCurveTo(-5.5 - face * 1.5, -11, tipX, tipY);
+        ctx.quadraticCurveTo(-face * 0.5 + 2, -9, 6.8, -1.5);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.roundRect(-8.2, -3.4, 16.4, 5.2, 2.6); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(tipX, tipY, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      function drawAntlers() {
+        ctx.lineCap = 'round';
+        for (const pass of [0, 1]) {
+          ctx.strokeStyle = pass ? '#a9713f' : '#2b2a29';
+          ctx.lineWidth = pass ? 1.9 : 3.6;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(side * 3, 0);
+            ctx.quadraticCurveTo(side * 4, -6, side * 7.5, -11);
+            ctx.moveTo(side * 4.6, -5);
+            ctx.lineTo(side * 9.5, -6.5);
+            ctx.moveTo(side * 6.4, -9);
+            ctx.lineTo(side * 4, -13);
+            ctx.stroke();
+          }
+        }
+      }
+      function drawHeadBow() {
+        ctx.fillStyle = '#e03131';
+        ctx.beginPath(); ctx.ellipse(-4.6, -3, 4.4, 2.8, -0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(4.6, -3, 4.4, 2.8, 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath(); ctx.arc(0, -3, 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      function drawXmasOutfit(bug) {
+        if (!xmas.on || bug.scale < 0.5) return;
+        const id = bug.type.id;
+        const s = bug.scale * (1 + (bug.hopAir || 0) * 0.42) * 2 * stackSizeMult(bug);
+        const face = Math.cos(bug.angle) < 0 ? -1 : 1;
+        let hx, hy, hatScale = 1, tilt = 0;
+        if (bug.type.pet) {
+          hx = 0; hy = bug.type.partner ? -21 : -19;
+          hatScale = 1.15;
+          const look = bug.type.partner ? face : 1;
+          hx = (bug.type.partner ? 1.5 : 0) * look;
+        } else if (XMAS_HEAD_UP[id]) {
+          const [ux, uy] = XMAS_HEAD_UP[id];
+          hx = ux * face; hy = uy;
+          hatScale = id === 'dragon' ? 0.95 : 1.05;
+        } else {
+          const fwd = XMAS_HEAD_FWD[id] ?? 11;
+          hx = Math.cos(bug.angle) * fwd;
+          hy = Math.sin(bug.angle) * fwd + 1;
+          hatScale = 0.8;
+          // 俯视的虫子：帽子往前进的方向歪一点；朝下爬时帽子横过来，不会盖住自己的身子
+          let r = bug.angle + Math.PI / 2;
+          r = ((r + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          tilt = r * 0.5;
+        }
+        const outfit = xmasOutfitOf(bug);
+        ctx.save();
+        if (id === 'chameleon') ctx.globalAlpha *= bug.camoAlpha;
+        if (id === 'ghost') ctx.globalAlpha *= bug.ghostAlpha;
+        ctx.translate(bug.x + hx * s, bug.y + hy * s);
+        ctx.scale(s * hatScale, s * hatScale);
+        if (tilt) ctx.rotate(tilt);
+        if (bug.type.pet && bug.dizzy <= 0) ctx.rotate(Math.sin(bug.wigglePhase * 0.54) * 0.08);
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 1.3;
+        ctx.lineJoin = 'round';
+        const sway = Math.sin(frameCount * 0.09 + bug.wigglePhase0) * Math.min(1, Math.hypot(bug.vx, bug.vy) / Math.max(0.3, bug.type.speed));
+        if (outfit === 'antler') drawAntlers();
+        else if (outfit === 'bow') drawHeadBow();
+        else drawSantaHat(face, sway);
+        ctx.restore();
+      }
+
+      // ---------- 圣诞零食：饼干屑→姜饼人，莓果→拐杖糖，小花→圣诞红，嫩叶→冬青 ----------
+      function drawXmasFood(f) {
+        if (f.kind === 'crumb') {
+          ctx.fillStyle = '#c9803e';
+          ctx.beginPath();
+          ctx.arc(0, -7, 4.2, 0, Math.PI * 2);
+          ctx.moveTo(-3, -3);
+          ctx.lineTo(-9, -1.5); ctx.lineTo(-8.5, 1.5); ctx.lineTo(-3.5, 1);
+          ctx.lineTo(-6, 8); ctx.lineTo(-2.5, 9); ctx.lineTo(0, 4);
+          ctx.lineTo(2.5, 9); ctx.lineTo(6, 8); ctx.lineTo(3.5, 1);
+          ctx.lineTo(8.5, 1.5); ctx.lineTo(9, -1.5); ctx.lineTo(3, -3);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#2b2a29';
+          ctx.beginPath(); ctx.arc(-1.5, -7.5, 0.8, 0, Math.PI * 2); ctx.arc(1.5, -7.5, 0.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff6b6b';
+          for (const yy of [0, 3.2]) { ctx.beginPath(); ctx.arc(0, yy, 1, 0, Math.PI * 2); ctx.fill(); }
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(0, -6.5, 2, 0.3, Math.PI - 0.3); ctx.stroke();
+        } else if (f.kind === 'berry') {
+          ctx.lineCap = 'round';
+          const cane = () => { ctx.beginPath(); ctx.moveTo(2.5, 10); ctx.lineTo(2.5, -4); ctx.arc(-1.5, -4, 4, 0, Math.PI, true); ctx.lineTo(-5.5, -1.5); };
+          ctx.strokeStyle = '#2b2a29'; ctx.lineWidth = 5.6; cane(); ctx.stroke();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.6; cane(); ctx.stroke();
+          ctx.strokeStyle = '#e03131'; ctx.setLineDash([2.2, 2.4]); cane(); ctx.stroke(); ctx.setLineDash([]);
+        } else if (f.kind === 'flower') {
+          ctx.fillStyle = '#e03131';
+          for (let k = 0; k < 6; k++) {
+            ctx.save();
+            ctx.rotate((k / 6) * Math.PI * 2 + 0.2);
+            ctx.beginPath();
+            ctx.moveTo(0, 0); ctx.quadraticCurveTo(3.2, -5, 0, -10.5); ctx.quadraticCurveTo(-3.2, -5, 0, 0);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = '#ffd43b';
+          for (const [x, y] of [[0, 0], [1.6, 1.2], [-1.4, 1.3], [0.2, -1.7]]) { ctx.beginPath(); ctx.arc(x, y, 1.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        } else {
+          ctx.fillStyle = '#2f9e44';
+          for (const side of [-1, 1]) {
+            ctx.save();
+            ctx.scale(side, 1);
+            ctx.rotate(-0.35);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(3, -2.5); ctx.lineTo(5, -1.5); ctx.lineTo(7, -4); ctx.lineTo(9, -2.5); ctx.lineTo(12, -3.5);
+            ctx.lineTo(10.5, 0.5); ctx.lineTo(8, 1.5); ctx.lineTo(6, 3.5); ctx.lineTo(4, 2.5); ctx.lineTo(2, 3.5);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = '#e03131';
+          for (const [x, y] of [[-2, -2.5], [2, -2.5], [0, -5.5]]) { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        }
+      }
+
+      // ---------- 圣诞老人的雪橇：从屏幕上方飞过，一路撒小礼物，落地变成圣诞零食 ----------
+      function xmasStartSleigh(fromGift = false) {
+        if (!xmas.on || xmas.sleigh) return false;
+        if (fromGift && frameCount - (xmas.lastSleighAt || -99999) < 60 * 40) return false;
+        xmas.lastSleighAt = frameCount;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const dur = Math.round(Math.max(380, Math.min(560, width / 3.6)));
+        const nDrops = 3 + Math.floor(Math.random() * 3);
+        const dropAt = [];
+        for (let i = 0; i < nDrops; i++) dropAt.push(Math.round(dur * (0.22 + 0.56 * (i + Math.random() * 0.8) / nDrops)));
+        xmas.sleigh = { t0: frameCount, dir, dur, dropAt, y: hudHeight + 78 + Math.random() * 40 };
+        xmas.nextSleighAt = frameCount + 60 * (150 + Math.random() * 90);
+        playJingle();
+        return true;
+      }
+      function xmasSleighPos(sl, t) {
+        const k = t / sl.dur;
+        const x = sl.dir > 0 ? -220 + (width + 440) * k : width + 220 - (width + 440) * k;
+        const y = sl.y + Math.sin(k * Math.PI) * 26 + Math.sin(t * 0.08) * 6;
+        return { x, y };
+      }
+      function xmasUpdateSleigh() {
+        const sl = xmas.sleigh;
+        if (!sl) return;
+        const t = frameCount - sl.t0;
+        const p = xmasSleighPos(sl, t);
+        if (t % 4 === 0) {
+          particles.push({ kind: 'star', x: p.x - sl.dir * 70, y: p.y + 6, vx: -sl.dir * 0.6, vy: 0.3 + Math.random() * 0.5, size: 2 + Math.random() * 2.5, life: 1, decay: 0.025, rot: 0, vrot: 0.15 });
+        }
+        if (sl.dropAt.includes(t) && p.x > 60 && p.x < width - 60) {
+          const b = ecoBounds();
+          xmas.drops.push({
+            x: p.x - sl.dir * 40, y: p.y + 10, vx: sl.dir * 1.2, vy: -1,
+            landY: b.top + 40 + Math.random() * Math.max(40, b.bottom - b.top - 80),
+            box: XMAS_COLORS[Math.floor(Math.random() * XMAS_COLORS.length)],
+            ribbon: Math.random() < 0.5 ? '#ffe066' : '#fff',
+            rot: 0, vrot: (Math.random() - 0.5) * 0.08
+          });
+        }
+        if (t >= sl.dur) xmas.sleigh = null;
+      }
+      function xmasUpdateDrops() {
+        for (let i = xmas.drops.length - 1; i >= 0; i--) {
+          const d = xmas.drops[i];
+          d.vy = Math.min(3.2, d.vy + 0.12);
+          d.vx *= 0.985;
+          d.x += d.vx + Math.sin(frameCount * 0.06 + i) * 0.4;
+          d.y += d.vy;
+          d.rot += d.vrot;
+          if (d.y >= d.landY) {
+            xmasConfetti(d.x, d.y, 10);
+            if (ecoCfg.enabled) {
+              const kind = ['crumb', 'berry', 'flower', 'leaf'][Math.floor(Math.random() * 4)];
+              ecoAddFood(kind, d.x, d.y, { life: 90 * 60 });
+            }
+            playPopSound(3);
+            xmas.drops.splice(i, 1);
+          }
+        }
+      }
+      function drawReindeer(nose, run) {
+        // 原点在身体中心，朝右
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        // 腿
+        ctx.beginPath();
+        ctx.moveTo(-9, 5); ctx.lineTo(-13 - run * 4, 15);
+        ctx.moveTo(-5, 5); ctx.lineTo(-7 + run * 4, 15);
+        ctx.moveTo(6, 5); ctx.lineTo(9 + run * 4, 15);
+        ctx.moveTo(10, 4); ctx.lineTo(14 - run * 4, 14);
+        ctx.stroke();
+        // 身体
+        ctx.fillStyle = '#b07a4a';
+        ctx.beginPath(); ctx.ellipse(0, 0, 15, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.ellipse(-15, -2, 3.5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 脖子和头
+        ctx.fillStyle = '#b07a4a';
+        ctx.beginPath(); ctx.moveTo(9, -3); ctx.lineTo(16, -13); ctx.lineTo(21, -10); ctx.lineTo(14, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(21, -14, 7, 5.5, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2b2a29';
+        ctx.beginPath(); ctx.arc(22, -16, 1.3, 0, Math.PI * 2); ctx.fill();
+        // 鼻子
+        ctx.fillStyle = nose ? '#ff3b3b' : '#5c3a21';
+        ctx.beginPath(); ctx.arc(28, -12.5, nose ? 3.2 : 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (nose) {
+          const g = ctx.createRadialGradient(28, -12.5, 1, 28, -12.5, 12);
+          g.addColorStop(0, 'rgba(255, 80, 80, 0.55)');
+          g.addColorStop(1, 'rgba(255, 80, 80, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(28, -12.5, 12, 0, Math.PI * 2); ctx.fill();
+        }
+        // 鹿角
+        ctx.save();
+        ctx.translate(18, -19);
+        ctx.scale(0.9, 0.9);
+        drawAntlers();
+        ctx.restore();
+      }
+      function drawSanta(t) {
+        // 原点在雪橇座位上
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2;
+        ctx.fillStyle = '#e03131';
+        ctx.beginPath(); ctx.ellipse(0, -10, 11, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.roundRect(-11, -9, 22, 4, 2); ctx.fill(); ctx.stroke();
+        // 脸
+        ctx.fillStyle = '#ffd8c2';
+        ctx.beginPath(); ctx.arc(2, -26, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 胡子
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.moveTo(-6, -24); ctx.quadraticCurveTo(-6, -12, 2, -13); ctx.quadraticCurveTo(10, -12, 10, -24);
+        ctx.quadraticCurveTo(2, -20, -6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff92a0';
+        ctx.beginPath(); ctx.arc(7, -24, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2b2a29';
+        ctx.beginPath(); ctx.arc(1, -28, 1.1, 0, Math.PI * 2); ctx.arc(6, -28, 1.1, 0, Math.PI * 2); ctx.fill();
+        // 帽子
+        ctx.save();
+        ctx.translate(2, -32);
+        ctx.scale(1.15, 1.15);
+        ctx.lineWidth = 1.7;
+        drawSantaHat(1, Math.sin(t * 0.15));
+        ctx.restore();
+        // 挥手
+        const wave = Math.sin(t * 0.18) * 0.5;
+        ctx.save();
+        ctx.translate(8, -14);
+        ctx.rotate(-1.1 + wave);
+        ctx.fillStyle = '#e03131';
+        ctx.beginPath(); ctx.roundRect(0, -3, 12, 6, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(13, 0, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      function xmasDrawSleigh() {
+        const sl = xmas.sleigh;
+        if (sl) {
+          const t = frameCount - sl.t0;
+          const p = xmasSleighPos(sl, t);
+          const s = xmasScale() * 1.9;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.scale(sl.dir * s, s);
+          ctx.rotate(Math.sin(t * 0.08) * 0.04);
+          const run = Math.sin(t * 0.35);
+          // 缰绳
+          ctx.strokeStyle = '#7f5539';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(22, -6); ctx.quadraticCurveTo(50, 0, 66, -6); ctx.lineTo(112, -8); ctx.stroke();
+          ctx.save(); ctx.translate(70, 0 + run * 2); drawReindeer(false, run); ctx.restore();
+          ctx.save(); ctx.translate(116, -2 - run * 2); drawReindeer(true, -run); ctx.restore();
+          // 雪橇
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 2.2;
+          // 礼物袋
+          ctx.fillStyle = '#a0522d';
+          ctx.beginPath(); ctx.ellipse(-24, -16, 14, 16, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.save(); ctx.translate(-14, -14); drawPresentBox(12, 10, '#1c7ed6', '#ffe066'); ctx.restore();
+          ctx.save(); ctx.translate(-30, -26); ctx.rotate(-0.3); drawPresentBox(11, 9, '#2f9e44', '#fff'); ctx.restore();
+          ctx.save(); ctx.translate(2, 0); drawSanta(t); ctx.restore();
+          ctx.fillStyle = '#e03131';
+          ctx.beginPath();
+          ctx.moveTo(-40, -12);
+          ctx.quadraticCurveTo(-42, 8, -26, 10);
+          ctx.lineTo(16, 10);
+          ctx.quadraticCurveTo(26, 8, 28, -6);
+          ctx.quadraticCurveTo(22, -2, 14, -4);
+          ctx.lineTo(-30, -4);
+          ctx.quadraticCurveTo(-34, -8, -40, -12);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ffd43b';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-30, 3); ctx.lineTo(18, 3); ctx.stroke();
+          // 滑板
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-28, 10); ctx.lineTo(-26, 17); ctx.moveTo(12, 10); ctx.lineTo(10, 17);
+          ctx.moveTo(-42, 17); ctx.lineTo(24, 17); ctx.quadraticCurveTo(34, 17, 32, 9);
+          ctx.stroke();
+          ctx.restore();
+        }
+        for (const d of xmas.drops) {
+          ctx.save();
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.rot);
+          // 小降落伞
+          ctx.strokeStyle = '#2b2a29';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(-8, -10); ctx.lineTo(-13, -26); ctx.moveTo(8, -10); ctx.lineTo(13, -26); ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(-17, -25); ctx.quadraticCurveTo(0, -46, 17, -25); ctx.quadraticCurveTo(0, -30, -17, -25); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.translate(0, 2);
+          drawPresentBox(18, 13, d.box, d.ribbon);
+          ctx.restore();
+        }
+      }
+
+      // ---------- 场景：右下角的圣诞树和雪人、底边一溜积雪、顶上一串彩灯 ----------
+      function xmasLightOn(i, n) {
+        const show = frameCount - xmas.showStart;
+        if (show >= 0 && show < 60 * 7) {
+          // 先跑马灯一节一节亮过去，后面全部一起闪
+          if (show < 60 * 4) return ((Math.floor(show / 5) - i) % 6 + 6) % 6 < 3;
+          return Math.floor(show / 14) % 2 === 0;
+        }
+        // 平时慢慢地一闪一闪；天黑后几乎全亮
+        return Math.sin(frameCount * 0.05 + i * 1.7) > (ecoClock.night ? -0.92 : -0.55);
+      }
+      function drawBulb(x, y, color, lit, glowR, k = 1) {
+        if (lit) {
+          const g = ctx.createRadialGradient(x, y, 1, x, y, glowR);
+          g.addColorStop(0, color + 'aa');
+          g.addColorStop(1, color + '00');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, y, glowR, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = lit ? color : '#f1ede4';
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(x, y, 4.4 * k, 6 * k, 0, 0, Math.PI * 2); ctx.fill();
+        if (!lit) { ctx.fillStyle = color + '70'; ctx.fill(); }
+        ctx.stroke();
+        if (lit) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.beginPath(); ctx.arc(x - 1.4 * k, y - 2 * k, 1.3 * k, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      function xmasDrawGarland() {
+        const span = Math.max(180, Math.min(260, width / 6));
+        const swags = Math.max(2, Math.round(width / span));
+        const seg = width / swags;
+        const sag = 22;
+        const top = 2;
+        const night = ecoClock.night;
+        ctx.save();
+        ctx.strokeStyle = '#2f6b3a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let k = 0; k < swags; k++) {
+          const x0 = k * seg;
+          ctx.moveTo(x0, top);
+          ctx.quadraticCurveTo(x0 + seg / 2, top + sag * 2, x0 + seg, top);
+        }
+        ctx.stroke();
+        const perSwag = Math.max(4, Math.round(seg / 42));
+        let i = 0;
+        for (let k = 0; k < swags; k++) {
+          for (let j = 1; j < perSwag; j++) {
+            const u = j / perSwag;
+            const x = k * seg + seg * u;
+            const y = top + sag * 2 * 2 * u * (1 - u);
+            const color = XMAS_BULBS[i % XMAS_BULBS.length];
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(Math.sin(frameCount * 0.03 + i) * 0.08);
+            ctx.fillStyle = '#495057';
+            ctx.fillRect(-2.2, 0, 4.4, 3.5);
+            drawBulb(0, 9, color, xmasLightOn(i, 0), night ? 24 : 14);
+            ctx.restore();
+            i++;
+          }
+        }
+        ctx.restore();
+      }
+      function xmasDrift() {
+        // 底边积雪：一串大小不同的小雪包
+        const g = xmasGround() + 4;
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, g + 10);
+        let x = -10;
+        let k = 0;
+        while (x < width + 10) {
+          const w = 50 + ((Math.sin(xmas.driftSeed + k * 12.9898) * 43758.5453) % 1 + 1) % 1 * 70;
+          const h = 10 + ((Math.sin(xmas.driftSeed + k * 78.233) * 12345.678) % 1 + 1) % 1 * 10;
+          ctx.quadraticCurveTo(x + w / 2, g - h * 2, x + w, g - 4);
+          x += w;
+          k++;
+        }
+        ctx.lineTo(width + 10, g + 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      function xmasDrawTree() {
+        const { x, y, s } = xmasTreePos();
+        const night = ecoClock.night;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2.4;
+        ctx.lineJoin = 'round';
+        if (night) {
+          const g = ctx.createRadialGradient(0, -80, 10, 0, -80, 150);
+          g.addColorStop(0, 'rgba(255, 224, 120, 0.28)');
+          g.addColorStop(1, 'rgba(255, 224, 120, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, -80, 150, 0, Math.PI * 2); ctx.fill();
+        }
+        // 树干
+        ctx.fillStyle = '#8a5a35';
+        ctx.beginPath(); ctx.roundRect(-10, -22, 20, 24, 3); ctx.fill(); ctx.stroke();
+        // 三层树冠（下面的大、上面的小），底边是波浪
+        const tiers = [[0, -18, 68, 62], [0, -62, 54, 56], [0, -102, 38, 50]];
+        for (const [cx, by, hw, th] of tiers) {
+          ctx.fillStyle = '#4caf50';
+          ctx.beginPath();
+          ctx.moveTo(cx - hw, by);
+          const bumps = 5;
+          for (let b = 0; b < bumps; b++) {
+            const x0 = cx - hw + (2 * hw * b) / bumps;
+            const x1 = cx - hw + (2 * hw * (b + 1)) / bumps;
+            ctx.quadraticCurveTo((x0 + x1) / 2, by + 9, x1, by);
+          }
+          ctx.quadraticCurveTo(cx + hw * 0.45, by - th * 0.45, cx, by - th);
+          ctx.quadraticCurveTo(cx - hw * 0.45, by - th * 0.45, cx - hw, by);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // 雪
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.moveTo(cx - hw * 0.3, by - th * 0.62);
+          ctx.quadraticCurveTo(cx, by - th * 0.5, cx + hw * 0.3, by - th * 0.62);
+          ctx.quadraticCurveTo(cx + hw * 0.12, by - th * 0.85, cx, by - th);
+          ctx.quadraticCurveTo(cx - hw * 0.12, by - th * 0.85, cx - hw * 0.3, by - th * 0.62);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+        // 金色彩带
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-50, -30); ctx.quadraticCurveTo(0, -18, 46, -44);
+        ctx.moveTo(-38, -76); ctx.quadraticCurveTo(0, -64, 34, -88);
+        ctx.stroke();
+        // 彩球
+        const balls = [[-40, -26, '#e03131'], [22, -32, '#1c7ed6'], [-8, -46, '#f59f00'], [36, -66, '#d6336c'], [-28, -70, '#7048e8'], [10, -96, '#e03131'], [-14, -112, '#1c7ed6']];
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 1.8;
+        for (const [bx, by, c] of balls) {
+          ctx.fillStyle = c;
+          ctx.beginPath(); ctx.arc(bx, by, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.beginPath(); ctx.arc(bx - 1.6, by - 1.8, 1.4, 0, Math.PI * 2); ctx.fill();
+        }
+        // 小彩灯
+        const lights = [[-54, -22], [-20, -34], [8, -24], [48, -26], [-44, -60], [-4, -58], [30, -52], [-24, -92], [24, -100], [0, -78], [-6, -128], [14, -124]];
+        lights.forEach(([lx, ly], i) => drawBulb(lx, ly, XMAS_BULBS[i % XMAS_BULBS.length], xmasLightOn(i + 3, 0), night ? 16 : 9, 0.8));
+        // 顶上的星星
+        const tw = 1 + Math.sin(frameCount * 0.08) * 0.08;
+        ctx.save();
+        ctx.translate(0, -154);
+        ctx.scale(tw, tw);
+        ctx.rotate(Math.sin(frameCount * 0.03) * 0.1);
+        const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, night ? 40 : 26);
+        sg.addColorStop(0, 'rgba(255, 224, 102, 0.75)');
+        sg.addColorStop(1, 'rgba(255, 224, 102, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(0, 0, night ? 40 : 26, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd43b';
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 ? 6.5 : 15;
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        // 树下的礼物
+        ctx.save(); ctx.translate(-42, 2); drawPresentBox(26, 20, '#e03131', '#ffe066'); ctx.restore();
+        ctx.save(); ctx.translate(36, 2); drawPresentBox(30, 16, '#1c7ed6', '#fff'); ctx.restore();
+        ctx.save(); ctx.translate(-16, 2); drawPresentBox(18, 13, '#2f9e44', '#ffe066'); ctx.restore();
+        ctx.restore();
+      }
+      function xmasDrawSnowman() {
+        const { x, y, s } = xmasSnowmanPos();
+        const t = frameCount;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = ctx.lineJoin = 'round';
+        // 树枝手（右手招手）
+        ctx.strokeStyle = '#7f5539';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(-16, -46); ctx.lineTo(-36, -56); ctx.moveTo(-28, -52); ctx.lineTo(-32, -62); ctx.stroke();
+        ctx.save();
+        ctx.translate(16, -46);
+        ctx.rotate(-0.5 + Math.sin(t * 0.07) * 0.35);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, 0); ctx.moveTo(14, 0); ctx.lineTo(20, -8); ctx.stroke();
+        ctx.restore();
+        ctx.strokeStyle = '#2b2a29';
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.ellipse(0, -18, 24, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -50, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -78, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 纽扣
+        ctx.fillStyle = '#2b2a29';
+        for (const by of [-56, -46, -24, -12]) { ctx.beginPath(); ctx.arc(0, by, 2, 0, Math.PI * 2); ctx.fill(); }
+        // 眼睛（偶尔眨眼）、胡萝卜鼻子、腮红、笑
+        const blink = t % 200 < 7;
+        if (blink) {
+          ctx.beginPath(); ctx.moveTo(-7, -81); ctx.lineTo(-3, -81); ctx.moveTo(3, -81); ctx.lineTo(7, -81); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(-5, -81, 1.9, 0, Math.PI * 2); ctx.arc(5, -81, 1.9, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#ff922b';
+        ctx.beginPath(); ctx.moveTo(0, -77.5); ctx.lineTo(12, -75); ctx.lineTo(0, -73); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffb3c1';
+        ctx.beginPath(); ctx.arc(-8, -73, 2.4, 0, Math.PI * 2); ctx.arc(8, -73, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -72, 4, 0.3, Math.PI - 0.3); ctx.stroke();
+        // 围巾
+        ctx.fillStyle = '#e03131';
+        ctx.beginPath(); ctx.roundRect(-14, -68, 28, 7, 3.5); ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.translate(8, -63);
+        ctx.rotate(0.15 + Math.sin(t * 0.05) * 0.12);
+        ctx.beginPath(); ctx.roundRect(-3, 0, 7, 16, 3); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        // 圣诞帽
+        ctx.save();
+        ctx.translate(0, -88);
+        ctx.scale(1.4, 1.4);
+        ctx.lineWidth = 1.6;
+        drawSantaHat(1, Math.sin(t * 0.04) * 0.6);
+        ctx.restore();
+        ctx.restore();
+      }
+      function xmasDrawSnow() {
+        ctx.save();
+        for (const f of xmas.flakes) {
+          ctx.globalAlpha = f.alpha;
+          if (f.doodle) {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.rot);
+            for (const pass of [0, 1]) {
+              ctx.strokeStyle = pass ? '#ffffff' : 'rgba(43, 42, 41, 0.35)';
+              ctx.lineWidth = pass ? 1.6 : 3.2;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              for (let k = 0; k < 6; k++) {
+                const a = (k * Math.PI) / 3;
+                const ca = Math.cos(a), sa = Math.sin(a);
+                ctx.moveTo(0, 0); ctx.lineTo(ca * f.r, sa * f.r);
+                const bx = ca * f.r * 0.6, by = sa * f.r * 0.6;
+                const b1 = a + 0.6, b2 = a - 0.6;
+                ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(b1) * f.r * 0.32, by + Math.sin(b1) * f.r * 0.32);
+                ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(b2) * f.r * 0.32, by + Math.sin(b2) * f.r * 0.32);
+              }
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = 'rgba(43, 42, 41, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      function xmasUpdateSnow() {
+        const floor = xmasGround();
+        for (let i = xmas.flakes.length - 1; i >= 0; i--) {
+          const f = xmas.flakes[i];
+          f.sway += f.swaySpd;
+          f.x += Math.sin(f.sway) * 0.45;
+          f.y += f.vy;
+          f.rot += f.vrot;
+          if (f.y > floor + 4 || f.x < -20 || f.x > width + 20) {
+            if (f.burst) xmas.flakes.splice(i, 1);
+            else Object.assign(f, xmasNewFlake(false));
+          }
+        }
+        const want = xmasFlakeCount();
+        const base = xmas.flakes.filter(f => !f.burst).length;
+        for (let k = base; k < want; k++) xmas.flakes.push(xmasNewFlake(true));
+      }
+      // 有人送礼：一阵大一点的雪花
+      function xmasGiftBurst(n = 18) {
+        if (!xmas.on) return;
+        const room = 220 - xmas.flakes.length;
+        for (let i = 0; i < Math.min(n, room); i++) xmas.flakes.push(xmasNewFlake(false, true));
+      }
+      function xmasLightShow() {
+        xmas.showStart = frameCount;
+        xmas.nextShowAt = frameCount + 60 * (70 + Math.random() * 50);
+      }
+
+      // ---------- 每帧 ----------
+      let xmasWasNight = false;
+      function xmasUpdate() {
+        if (frameCount - xmas.checkedAt > 60 * 20) {
+          xmas.checkedAt = frameCount;
+          xmasRefresh();
+        }
+        if (!xmas.on) return;
+        xmasUpdateSnow();
+        xmasUpdatePresents();
+        xmasUpdateSleigh();
+        xmasUpdateDrops();
+        if (frameCount >= xmas.nextSleighAt && !ecoEvent && !musicCheer) xmasStartSleigh();
+        if (frameCount >= xmas.nextShowAt) xmasLightShow();
+        if (ecoClock.night !== xmasWasNight) {
+          xmasWasNight = ecoClock.night;
+          if (xmasWasNight) xmasLightShow();
+        }
+      }
+      // 画在小伙伴下面：积雪、圣诞树、雪人、礼物盒
+      function xmasDrawBack() {
+        if (!xmas.on) return;
+        xmasDrift();
+        xmasDrawSnowman();
+        xmasDrawTree();
+        xmasDrawPresents();
+      }
+      // 画在最上面：彩灯、雪橇、雪花
+      function xmasDrawFront() {
+        if (!xmas.on) return;
+        xmasDrawGarland();
+        xmasDrawSleigh();
+        xmasDrawSnow();
+      }
+      if (isDebugMode) {
+        window.debugXmas = (what = 'on') => {
+          if (what === 'on' || what === 'off') { xmas.mode = what; xmasRefresh(); }
+          else if (what === 'sleigh') { if (!xmas.on) { xmas.mode = 'on'; xmasRefresh(); } xmas.sleigh = null; xmasStartSleigh(); }
+          else if (what === 'lights') xmasLightShow();
+          else if (what === 'snow') xmasGiftBurst(40);
+          return { on: xmas.on, mode: xmas.mode, presents: xmas.presents.length, sleigh: !!xmas.sleigh, frame: frameCount, checkedAt: xmas.checkedAt };
+        };
+      }
+
+      // ============================
       // 主循环
       // ============================
       function updateAndRender() {
@@ -10537,6 +11490,10 @@
         // 小镇生态：零食、篝火、萤火虫的光（画在小伙伴下面）
         drawEcoGround();
 
+        // 圣诞节（只在 12/25 或 ?xmas=1）：积雪、圣诞树、雪人、礼物盒
+        xmasUpdate();
+        xmasDrawBack();
+
         // 更新并绘制虫子
         const marginLeft = 28;
         const marginRight = width - 28;
@@ -10549,6 +11506,11 @@
         updateMusicCheer();
 
         for (const bug of bugs) {
+          // 圣诞节：还在礼物盒里，等盒子弹开再出来
+          if (bug.xmasHold) {
+            if (xmas.on && frameCount < bug.xmasHold) continue;
+            bug.xmasHold = 0;
+          }
           // 出生弹跳缩放
           if (bug.scale < 1) {
             bug.scale = Math.min(1, bug.scale + 0.12);
@@ -10861,6 +11823,7 @@
             drawSkillPet(bug);
           } else {
             drawBug(bug);
+            drawXmasOutfit(bug);
             drawStackLabel(bug);
           }
           if (cheerLift) bug.y += cheerLift;
@@ -11035,6 +11998,9 @@
           ctx.fillText(ft.vis, 0, 0);
           ctx.restore();
         }
+
+        // 圣诞节：彩灯、雪橇、雪花（最上层）
+        xmasDrawFront();
 
         ctx.restore();
         requestAnimationFrame(updateAndRender);
@@ -11411,6 +12377,7 @@
                 const total = msg.count || 1;
                 const res = summonBugs(total, { silent: !!msg.user });
                 if (msg.user) ecoGiftDrop();
+                if (msg.user) xmasGiftBurst();
                 if (msg.user) {
                   if (res.merged === 0) {
                     showToast(`🐾 ${msg.user} 送出「${msg.gift || '礼物'}」，召唤了 ${total} 只小伙伴！`);
@@ -11437,6 +12404,8 @@
                   autoFireSec: msg.auto_fire_sec || 0,
                   expireAt: msg.expire_at || 0
                 });
+                // 圣诞节：舰长 / 提督来了，圣诞老人的雪橇飞过
+                if (!msg.restore) xmasStartSleigh(true);
                 // 场上没虫子：这次灯牌的炮火改打别人的船
                 const myShip = findOwnerShip(msg.uid || 0, msg.user || '');
                 if (!msg.restore && noBugsBefore && myShip && !myShip.sinking && (msg.batteries || 0) > 0 && hasEnemyShip(myShip)) {
@@ -11444,6 +12413,7 @@
                   queueShipPvp(myShip, msg.batteries, msg.gift || '粉丝团灯牌');
                 }
               } else if (msg.type === 'blind_box') {
+                if (xmas.on) xmasLightShow();
                 triggerBlindBox({
                   user: msg.user || '',
                   gift: msg.gift || '心动盲盒',

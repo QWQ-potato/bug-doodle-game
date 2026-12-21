@@ -88,3 +88,10 @@ config.json 不会被覆盖。网络连不上 GitHub 时会跳过，继续用当
   "eco_danmaku_cooldown_sec": 20 / "eco_danmaku_user_cooldown_sec": 60 -> 冷却秒数
   "eco_feed_words" 等             -> 可以换成你直播间习惯的词
 - 本地测试：打开 http://127.0.0.1:8080/?debug=1 点「生态图鉴」，或访问 http://127.0.0.1:8080/api/mock?action=eco&mode=feed（mode 可选 feed / sleep / wake / pet / party）
+
+【圣诞节特别版】
+- 只在 12 月 25 日当天自动打开（按这台电脑的时间，0 点开、第二天 0 点关），不用做任何设置。
+- 当天会下雪、挂彩灯、右下角有圣诞树和雪人，小伙伴都戴圣诞帽 / 鹿角，
+  送礼召唤的小伙伴会从礼物盒里蹦出来，圣诞老人的雪橇会不时飞过撒礼物。画面上没有任何文字。
+- 想提前看效果：浏览器打开 http://127.0.0.1:8080/?xmas=1
+- config.json 的 rules 里 "christmas"：auto 只在圣诞节当天 / on 一直开 / off 不开

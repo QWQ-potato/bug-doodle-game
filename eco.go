@@ -33,6 +33,7 @@ type EcoRules struct {
 	EcoWakeWords           []string `json:"eco_wake_words"`
 	EcoPetWords            []string `json:"eco_pet_words"`
 	EcoPartyWords          []string `json:"eco_party_words"`
+	Christmas              string   `json:"christmas"` // 圣诞节特别版：auto（默认，只在 12 月 25 日当天）| on 一直开 | off 不开
 }
 
 func boolOr(p *bool, def bool) bool {
@@ -105,6 +106,12 @@ func (r *EcoRules) normalizeEco() {
 	if r.EcoPartyWords == nil {
 		r.EcoPartyWords = []string{"开派对", "派对"}
 	}
+	switch c := strings.ToLower(strings.TrimSpace(r.Christmas)); c {
+	case "on", "off":
+		r.Christmas = c
+	default:
+		r.Christmas = "auto"
+	}
 }
 
 // ecoFrontConfig 给画布 /api/eco 用的设置（字段名和 index.html 里的 ECO_DEFAULTS 对应）
@@ -121,6 +128,7 @@ func (r *EcoRules) ecoFrontConfig() map[string]any {
 		"rareEvents":     boolOr(r.EcoRareEvents, true),
 		"rareGapSec":     r.EcoRareGapSec,
 		"bestieBonds":    r.EcoBestieBonds,
+		"christmas":      r.Christmas,
 	}
 }
 
