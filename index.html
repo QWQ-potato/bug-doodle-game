@@ -1191,6 +1191,7 @@
       let sunkShips = [];     // 被击沉的船 {ownerUid, ownerName, reviveAt, opts, keep}：冷却过后主人送灯牌才复活
       let splats = [];        // 被拍扁后残留的涂鸦痕迹
       let particles = [];     // 涂鸦星星/烟雾/橡皮屑
+      const NON_SYMBOL_RE = /[\p{L}\p{N}\p{P}\s+×=<>~]/gu;
       let floatTexts = [];    // 飘字 (+10, 啪!, KO!)
       let activeEffects = []; // 弹弹拍/喷雾/橡皮擦/海浪冲击波动画
       let shipVariantIndex = 0;
@@ -1214,14 +1215,8 @@
         { type: 'flower', rx: 0.12, ry: 0.52, s: 16, rot: 0.15 },
       ];
 
-      function showToast(msg) {
-        elToast.textContent = msg;
-        elToast.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          elToast.classList.remove('show');
-        }, 1700);
-      }
+      // 画面上不显示任何文字提示：保留调用点，什么都不画
+      function showToast(msg) {}
 
       function bumpStat(el) {
         el.classList.remove('bump');
@@ -4585,6 +4580,7 @@
 
       // 合体虫头顶的 ×N 标签
       function drawStackLabel(bug) {
+        return; // 画面上不显示文字标签
         if ((bug.stack || 1) <= 1) return;
         const text = `×${bug.stack}`;
         const y = Math.max(15, bug.y - (bug.type.pet ? 57 : 30) * stackSizeMult(bug) - 10);
@@ -5244,26 +5240,7 @@
           ctx.restore();
         }
 
-        // 顶部小情绪气泡
-        if (!bug.skill && bug.bubble && bug.scale > 0.8 && !(bug.type.id === 'chameleon' && bug.camoAlpha < 0.5)) {
-          ctx.save();
-          const offset = bug.type.pet ? 36 * stackSizeMult(bug) : 24;
-          ctx.translate(bug.x > width - offset - 14 ? -offset : offset,
-            Math.max(15 - bug.y, -46 + Math.sin(frameCount * 0.1) * 2));
-          ctx.fillStyle = '#fff';
-          ctx.strokeStyle = '#2b2a29';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#2b2a29';
-          ctx.font = 'bold 13px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(bug.dizzy > 0 ? '@' : bug.bubble, 0, 1);
-          ctx.restore();
-        }
+        // 头顶气泡不再显示（画面上不出现文字/气泡）
 
         // 变色龙隐身：整只虫子一起变淡，只剩一点点轮廓
         if (bug.type.id === 'chameleon') ctx.globalAlpha *= bug.camoAlpha;
@@ -6699,10 +6676,6 @@
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = '#2b2a29';
-            ctx.font = 'bold 22px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('橡皮擦', 0, 62);
             ctx.restore();
 
             if (ef.x > width + 140) {
@@ -7263,18 +7236,6 @@
         ctx.beginPath();
         hpRect(x, y, w, h, 4);
         ctx.stroke();
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#fff';
-        const nowT = performance.now();
-        const label = ship.mode === 'admiral' && ship.autoFireUntil > nowT
-          ? `${ship.hp}/${ship.maxHp} · 自动开火 ${fmtLeft(ship.autoFireUntil - nowT)}`
-          : `${ship.hp}/${ship.maxHp}`;
-        ctx.strokeText(label, ship.x, y + h + 2);
-        ctx.fillStyle = '#2b2a29';
-        ctx.fillText(label, ship.x, y + h + 2);
         ctx.restore();
       }
 
@@ -11058,6 +11019,9 @@
             floatTexts.splice(i, 1);
             continue;
           }
+          // 只画纯符号（♥ ♪ ✨ 💞 等），文字、数字、标点全部去掉
+          if (ft.vis === undefined) ft.vis = String(ft.text).replace(NON_SYMBOL_RE, '').trim();
+          if (!ft.vis) continue;
           ctx.save();
           ctx.globalAlpha = ft.life;
           ctx.translate(ft.x, ft.y);
@@ -11066,9 +11030,9 @@
           ctx.textAlign = 'center';
           ctx.lineWidth = 4;
           ctx.strokeStyle = '#fff';
-          ctx.strokeText(ft.text, 0, 0);
+          ctx.strokeText(ft.vis, 0, 0);
           ctx.fillStyle = ft.color;
-          ctx.fillText(ft.text, 0, 0);
+          ctx.fillText(ft.vis, 0, 0);
           ctx.restore();
         }
 
