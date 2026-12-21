@@ -97,6 +97,7 @@
     "eco_sleep_words": ["晚安", "睡觉"],
     "eco_wake_words": ["早安", "起床"],
     "eco_pet_words": ["摸摸", "抱抱", "贴贴"],
-    "eco_party_words": ["开派对", "派对"]
+    "eco_party_words": ["开派对", "派对"],
+    "christmas": "auto"
   }
 }

@@ -121,3 +121,14 @@ func TestShippedConfigParses(t *testing.T) {
 		t.Fatal("shipped config should enable eco")
 	}
 }
+
+func TestChristmasMode(t *testing.T) {
+	cases := map[string]string{"": "auto", "auto": "auto", "ON": "on", " off ": "off", "maybe": "auto"}
+	for in, want := range cases {
+		r := EcoRules{Christmas: in}
+		r.normalizeEco()
+		if r.Christmas != want || r.ecoFrontConfig()["christmas"] != want {
+			t.Errorf("christmas %q -> %q, want %q", in, r.Christmas, want)
+		}
+	}
+}
